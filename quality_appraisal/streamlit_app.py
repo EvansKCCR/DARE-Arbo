@@ -1337,6 +1337,7 @@ def initialize_state() -> None:
         "assessor_pdf_model": None,
         "assessor_source_pdf": None,
         "assessor_upload_version": 0,
+        "assessor_workflow_version": 0,
         "suggestions": {},
         "pending_citation_autofill": None,
         "citation_autofilled_value": "",
@@ -1598,6 +1599,11 @@ def reset_single_assessment() -> None:
     for key in assessor_draft_widget_keys():
         del st.session_state[key]
     st.session_state.pop("assessor_draft_snapshot", None)
+    st.session_state.pop("assessor_refresh_stage", None)
+    st.session_state.pop("assessor_refresh_origin", None)
+    st.session_state.pop("assessor_archived_revisions", None)
+    st.session_state.pop("assessor_saved_notice", None)
+    st.session_state["assessor_reset_notice"] = True
     for criterion in CRITERIA:
         st.session_state[f"score_{criterion.code}"] = None
         st.session_state[f"comment_{criterion.code}"] = ""
@@ -1606,6 +1612,7 @@ def reset_single_assessment() -> None:
     st.session_state["assessor_pdf_model"] = None
     st.session_state["assessor_source_pdf"] = None
     st.session_state["assessor_upload_version"] += 1
+    st.session_state["assessor_workflow_version"] += 1
     for name in ("paper_assistant_conversations", "paper_assistant_source_view"):
         store = st.session_state.get(name, {})
         for key in tuple(store):
@@ -1627,6 +1634,53 @@ def reset_single_assessment() -> None:
     st.session_state["single_pathway"] = ENDPOINTS[0].default_pathway
     st.session_state["verification_design"] = "full_population"
     st.session_state["synthesis_path_key"] = "serology_apparent"
+
+
+def request_new_assessment(origin: str) -> None:
+    st.session_state["assessor_refresh_stage"] = "check"
+    st.session_state["assessor_refresh_origin"] = origin
+
+
+def cancel_new_assessment() -> None:
+    st.session_state.pop("assessor_refresh_stage", None)
+    st.session_state.pop("assessor_refresh_origin", None)
+
+
+def assessor_draft_revision(source_pdf_hash: str) -> tuple[str, bool]:
+    """Identify the current draft, including unparsed entries and zero scores."""
+    defaults = {
+        "endpoint_selector": ENDPOINTS[0].key,
+        "pathway_selector": ENDPOINTS[0].default_pathway,
+        "verification_selector": "full_population",
+        "synthesis_path_selector": "serology_apparent",
+        "endpoint_procedure_consistency": ENDPOINT_CONSISTENCY_OPTIONS[0],
+        "achieved_sample_representation": ACHIEVED_REPRESENTATION_OPTIONS[0],
+        "numerator_provenance": "observed",
+    }
+    fields = {}
+    for key in assessor_draft_widget_keys():
+        if key.startswith("overview_"):
+            continue  # PNG presentation is separate from the assessment record.
+        value = st.session_state[key]
+        if isinstance(value, str):
+            value = value.strip()
+        if value not in (None, "", [], defaults.get(key)):
+            fields[key] = value
+    if source_pdf_hash:
+        fields["source_pdf_sha256"] = source_pdf_hash
+    encoded = json.dumps(fields, sort_keys=True, ensure_ascii=False).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest(), bool(fields)
+
+
+def mark_assessment_archived(revision: str) -> None:
+    st.session_state.setdefault("assessor_archived_revisions", set()).add(revision)
+
+
+def save_assessment_to_appraiser(record: dict[str, Any], revision: str) -> None:
+    saved = {**record, "saved_at": datetime.now(timezone.utc).isoformat()}
+    st.session_state["registry"].append(saved)
+    mark_assessment_archived(revision)
+    st.session_state["assessor_saved_notice"] = True
 
 
 def sync_assessor_pdf_upload(widget_key: str | None = None) -> None:
@@ -2588,6 +2642,7 @@ def single_results(
     verification_design: str | None,
     scores: dict[str, Any],
     comments: dict[str, str],
+    refresh_notice: Any,
 ) -> None:
     render_section_header(
         "04",
@@ -2794,6 +2849,14 @@ def single_results(
     json_bytes = record_to_json(record).encode("utf-8")
     raw_name = "_".join(filter(None, [metadata.get("study_id", "study"), metadata.get("virus", "")])).strip()
     safe_name = re.sub(r"[^A-Za-z0-9._-]+", "_", raw_name).strip("_") or "dare_arbo_assessment"
+    revision, has_work = assessor_draft_revision(str(metadata.get("source_pdf_sha256") or ""))
+    archived = revision in st.session_state.get("assessor_archived_revisions", set())
+    if st.session_state.get("assessor_refresh_stage") == "check":
+        if archived or not has_work:
+            # Start a clean draft on the next run, before its widgets exist.
+            st.session_state["assessor_refresh_stage"] = "reset"
+            st.rerun()
+        st.session_state["assessor_refresh_stage"] = "confirm"
 
     st.markdown("#### Visual study-quality overview")
     presentation_colors = overview_color_controls()
@@ -2814,30 +2877,73 @@ def single_results(
 
     download_cols = st.columns([1, 1, 1, 1, 1])
     download_cols[0].download_button("Download PNG overview", png_bytes, f"{safe_name}_DARE-Arbo_overview.png", "image/png", use_container_width=True)
-    download_cols[1].download_button("Download CSV", csv_bytes, f"{safe_name}_DARE-Arbo.csv", "text/csv", use_container_width=True)
-    download_cols[2].download_button("Download JSON", json_bytes, f"{safe_name}_DARE-Arbo.json", "application/json", use_container_width=True)
-    if download_cols[3].button(
+    download_cols[1].download_button(
+        "Download CSV", csv_bytes, f"{safe_name}_DARE-Arbo.csv", "text/csv",
+        on_click=mark_assessment_archived, args=(revision,), use_container_width=True,
+    )
+    download_cols[2].download_button(
+        "Download JSON", json_bytes, f"{safe_name}_DARE-Arbo.json", "application/json",
+        on_click=mark_assessment_archived, args=(revision,), use_container_width=True,
+    )
+    download_cols[3].button(
         "Save to Appraiser",
         use_container_width=True,
         disabled=not assessor_id,
+        on_click=save_assessment_to_appraiser,
+        args=(record, revision),
         help=(
             "Enter an Assessor ID before saving this audit-trailed assessment."
             if not assessor_id
             else "Save this study-virus-estimand assessment with its timing audit trail."
         ),
-    ):
-        saved = {**record, "saved_at": datetime.now(timezone.utc).isoformat()}
-        st.session_state["registry"].append(saved)
-        st.success("Assessment added to the in-session Appraiser registry.")
+    )
     download_cols[4].button(
         "Reset assessment",
         use_container_width=True,
-        on_click=reset_single_assessment,
-        help="Clear this Assessor draft, including its PDF and scores. Saved Appraiser records are kept.",
+        on_click=request_new_assessment, args=("review",),
+        help="Start a fresh assessment. You’ll be warned if this version has not been saved or exported.",
     )
+    if st.session_state.pop("assessor_saved_notice", False):
+        st.success("Assessment added to the in-session Appraiser registry.")
+    if st.session_state.get("assessor_refresh_stage") == "confirm":
+        if st.session_state.get("assessor_refresh_origin") == "review":
+            refresh_notice = st.container()
+        with refresh_notice:
+            if archived:
+                st.success("This version was saved to Appraiser or a CSV/JSON download was requested. You can now start a new assessment.")
+            else:
+                st.warning(
+                    "This version of the assessment has not been saved or exported. "
+                    "Save to Appraiser or download your assessment before refreshing. "
+                    "The PNG overview does not preserve the full record."
+                )
+                save_col, download_col = st.columns(2)
+                save_col.button(
+                    "Save draft to Appraiser", key="refresh_save_assessor_draft",
+                    disabled=not assessor_id, on_click=save_assessment_to_appraiser,
+                    args=(record, revision), use_container_width=True,
+                    help="Enter an Assessor ID to save to Appraiser. You can download JSON without an ID.",
+                )
+                download_col.download_button(
+                    "Download assessment JSON", json_bytes, f"{safe_name}_DARE-Arbo.json",
+                    "application/json", key="refresh_download_assessor_draft",
+                    on_click=mark_assessment_archived, args=(revision,), use_container_width=True,
+                )
+            keep_col, clear_col = st.columns(2)
+            keep_col.button(
+                "Keep editing", key="cancel_new_assessment", use_container_width=True,
+                on_click=cancel_new_assessment,
+            )
+            clear_col.button(
+                "Start new assessment" if archived else "Discard and start new",
+                key="confirm_new_assessment", type="primary" if archived else "secondary",
+                on_click=reset_single_assessment, use_container_width=True,
+            )
 
 
 def assessor_page() -> None:
+    if st.session_state.get("assessor_refresh_stage") == "reset":
+        reset_single_assessment()
     ensure_assessment_started()
     current_endpoint = str(st.session_state.get("endpoint_selector") or ENDPOINTS[0].key)
     current_path = str(st.session_state.get("synthesis_path_selector") or "serology_apparent")
@@ -2867,11 +2973,19 @@ def assessor_page() -> None:
         status=(status_label, "success" if assessment_complete else "warning"),
     )
     with st.container(key="assessor_workspace_nav"):
-        st.button(
+        work_col, fresh_col = st.columns(2)
+        work_col.button(
             "Open Appraiser →", type="primary", key="assessor_open_appraiser",
-            on_click=navigate_to_workspace, args=("Appraiser",),
+            on_click=navigate_to_workspace, args=("Appraiser",), use_container_width=True,
+        )
+        fresh_col.button(
+            "↻ Refresh / start new assessment", key="assessor_refresh",
+            on_click=request_new_assessment, args=("header",), use_container_width=True,
         )
         st.caption("Your Assessor draft stays in this browser session until you reset it.")
+        if st.session_state.pop("assessor_reset_notice", False):
+            st.success("New assessment started. Saved Appraiser records are unchanged.")
+        refresh_notice = st.container()
     render_context_bar(
         {
             "Study": st.session_state.get("study_id") or "Not named",
@@ -2886,14 +3000,15 @@ def assessor_page() -> None:
         }
     )
     with st.container(key="assessor_workflow"):
-        endpoint_tab, study_tab, appraisal_tab, review_tab = render_workflow_steps(
-            (
-                "1 · Endpoint",
-                "2 · Study & evidence",
-                "3 · Domain appraisal",
-                "4 · Review & export",
+        with st.container(key=f"assessor_workflow_run_{st.session_state['assessor_workflow_version']}"):
+            endpoint_tab, study_tab, appraisal_tab, review_tab = render_workflow_steps(
+                (
+                    "1 · Endpoint",
+                    "2 · Study & evidence",
+                    "3 · Domain appraisal",
+                    "4 · Review & export",
+                )
             )
-        )
     with endpoint_tab:
         endpoint_key, pathway, verification_design, synthesis_path_key = endpoint_controls()
     with study_tab:
@@ -2926,6 +3041,7 @@ def assessor_page() -> None:
             verification_design,
             scores,
             comments,
+            refresh_notice,
         )
 
 
