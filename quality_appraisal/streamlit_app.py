@@ -467,7 +467,7 @@ def configure_page() -> None:
         """
         <style>
         :root {
-          color-scheme: light;
+          color-scheme: light dark;
           --dare-navy-950: #071C35;
           --dare-navy-900: #0B2947;
           --dare-navy-800: #123B5D;
@@ -488,6 +488,37 @@ def configure_page() -> None:
           --dare-shadow: 0 10px 30px rgba(7, 28, 53, .09);
           --dare-radius: 14px;
           --dare-page-bg: #F4F7F5;
+          --dare-heading: #071C35;
+          --dare-heading-secondary: #123B5D;
+          --dare-accent: #0F766E;
+          --dare-accent-text: #115E59;
+          --dare-link: #1D4ED8;
+          --dare-caution: #7C2D12;
+          --dare-tab-track: #EEF2F6;
+        }
+        @media (prefers-color-scheme: dark) {
+          :root {
+            --dare-page-bg: #101923;
+            --dare-surface: #172330;
+            --dare-surface-alt: #202F40;
+            --dare-tab-track: #101923;
+            --dare-ink: #E7EEF6;
+            --dare-muted: #B9C9D9;
+            --dare-heading: #F5F9FF;
+            --dare-heading-secondary: #D5E7F7;
+            --dare-border: #43566B;
+            --dare-border-strong: #728BA5;
+            --dare-accent: #5EEAD4;
+            --dare-accent-text: #99F6E4;
+            --dare-teal-pale: #173A3B;
+            --dare-orange-pale: #3B2A21;
+            --dare-orange-700: #FDBA74;
+            --dare-blue-600: #93C5FD;
+            --dare-link: #93C5FD;
+            --dare-caution: #FED7AA;
+            --dare-focus: #7DD3FC;
+            --dare-shadow: 0 10px 30px rgba(0,0,0,.3);
+          }
         }
         html, body, .stApp {
           font-family: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -511,8 +542,8 @@ def configure_page() -> None:
           min-height: 100vh;
           margin-inline: auto;
           padding: 1rem clamp(1rem, 2.2vw, 2.25rem) 3rem;
-          background: rgba(255, 255, 255, .96);
-          border-inline: 1px solid rgba(203, 213, 225, .72);
+          background: var(--dare-surface);
+          border-inline: 1px solid var(--dare-border);
           box-shadow: var(--dare-shadow);
         }
         [data-testid="stMainBlockContainer"] p,
@@ -522,23 +553,23 @@ def configure_page() -> None:
           line-height: 1.55;
         }
         [data-testid="stMainBlockContainer"] h1 {
-          color: var(--dare-navy-950);
+          color: var(--dare-heading);
           font-size: clamp(1.85rem, 2.6vw, 2.65rem);
           line-height: 1.14;
           letter-spacing: -.025em;
         }
         [data-testid="stMainBlockContainer"] h2 {
-          color: var(--dare-navy-900);
+          color: var(--dare-heading);
           font-size: clamp(1.45rem, 2vw, 2rem);
           line-height: 1.2;
         }
         [data-testid="stMainBlockContainer"] h3 {
-          color: var(--dare-navy-800);
+          color: var(--dare-heading-secondary);
           font-size: clamp(1.18rem, 1.45vw, 1.42rem);
           line-height: 1.3;
           margin-top: 1.2rem;
           padding-bottom: .42rem;
-          border-bottom: 1px solid #E2E8F0;
+          border-bottom: 1px solid var(--dare-border);
         }
         [data-testid="stSidebar"] {
           background: linear-gradient(180deg, var(--dare-navy-950), #091F36 70%, #06182C);
@@ -554,6 +585,8 @@ def configure_page() -> None:
         [data-testid="stSidebar"] label,
         [data-testid="stSidebar"] span,
         [data-testid="stSidebar"] small { color: #CBD5E1; }
+        [data-testid="stSidebar"] a { color: #7DD3FC; }
+        [data-testid="stSidebar"] a:hover { color: #BAE6FD; }
         [data-testid="stSidebar"] h1,
         [data-testid="stSidebar"] h2,
         [data-testid="stSidebar"] h3,
@@ -727,7 +760,7 @@ def configure_page() -> None:
           display: grid;
           grid-template-columns: repeat(5, minmax(0, 1fr));
           margin: 0 0 .85rem;
-          background: rgba(255, 255, 255, .97);
+          background: var(--dare-surface);
           border: 1px solid var(--dare-border);
           border-radius: 11px;
           box-shadow: 0 4px 13px rgba(7, 28, 53, .07);
@@ -736,7 +769,7 @@ def configure_page() -> None:
         .dare-context__item {
           min-width: 0;
           padding: .48rem .68rem;
-          border-right: 1px solid #E2E8F0;
+          border-right: 1px solid var(--dare-border);
         }
         .dare-context__item:last-child { border-right: 0; }
         .dare-context__item span {
@@ -751,7 +784,7 @@ def configure_page() -> None:
           display: block;
           overflow: hidden;
           margin-top: .12rem;
-          color: var(--dare-navy-950);
+          color: var(--dare-heading);
           font-size: .78rem;
           line-height: 1.25;
           text-overflow: ellipsis;
@@ -764,7 +797,7 @@ def configure_page() -> None:
           gap: .25rem 1rem;
           margin: .35rem 0 .9rem;
           padding: 0 0 .65rem;
-          border-bottom: 1px solid #DCE5ED;
+          border-bottom: 1px solid var(--dare-border);
         }
         .dare-section-heading > div:first-child {
           display: flex;
@@ -797,8 +830,8 @@ def configure_page() -> None:
         .dare-endpoint-summary {
           padding: .95rem 1rem;
           margin: .2rem 0 .8rem;
-          background: linear-gradient(135deg, #F8FAFC, #F0FDFA);
-          border: 1px solid #B8D8D4;
+          background: linear-gradient(135deg, var(--dare-surface-alt), var(--dare-teal-pale));
+          border: 1px solid var(--dare-border);
           border-left: 5px solid var(--dare-teal-700);
           border-radius: 12px;
         }
@@ -813,7 +846,7 @@ def configure_page() -> None:
           margin: .12rem 0 0 !important;
           padding: 0 !important;
           border: 0 !important;
-          color: var(--dare-navy-950) !important;
+          color: var(--dare-heading) !important;
           font-size: 1.08rem !important;
         }
         .dare-summary-grid {
@@ -824,8 +857,8 @@ def configure_page() -> None:
         .dare-summary-grid > div {
           min-width: 0;
           padding: .58rem .65rem;
-          background: #FFFFFF;
-          border: 1px solid #D8E2EA;
+          background: var(--dare-surface);
+          border: 1px solid var(--dare-border);
           border-radius: 8px;
         }
         .dare-summary-grid span {
@@ -850,14 +883,14 @@ def configure_page() -> None:
           font-size: .76rem;
           line-height: 1.4 !important;
         }
-        .dare-summary-caution { color: #7C2D12 !important; }
+        .dare-summary-caution { color: var(--dare-caution) !important; }
         .dare-assay-path {
           display: flex;
           align-items: stretch;
           gap: .4rem;
           margin: 0 0 .95rem;
           padding: .55rem;
-          background: #F8FAFC;
+          background: var(--dare-surface-alt);
           border: 1px solid var(--dare-border);
           border-radius: 10px;
         }
@@ -867,9 +900,9 @@ def configure_page() -> None:
           place-items: center;
           min-height: 42px;
           padding: .45rem .6rem;
-          color: var(--dare-navy-900);
-          background: #FFFFFF;
-          border: 1px solid #C7D5E0;
+          color: var(--dare-heading-secondary);
+          background: var(--dare-surface);
+          border: 1px solid var(--dare-border);
           border-radius: 8px;
           font-size: .76rem;
           line-height: 1.25;
@@ -879,7 +912,7 @@ def configure_page() -> None:
         }
         .dare-path-arrow {
           align-self: center;
-          color: var(--dare-teal-700);
+          color: var(--dare-accent);
           font-size: 1rem;
           font-weight: 900;
         }
@@ -890,8 +923,8 @@ def configure_page() -> None:
           gap: .25rem .8rem;
           margin: .2rem 0 .55rem;
           padding: .68rem .78rem;
-          background: #F8FAFC;
-          border: 1px solid #DCE5ED;
+          background: var(--dare-surface-alt);
+          border: 1px solid var(--dare-border);
           border-left: 4px solid var(--dare-blue-600);
           border-radius: 9px;
         }
@@ -908,7 +941,7 @@ def configure_page() -> None:
           margin: 0 !important;
           padding: 0 !important;
           border: 0 !important;
-          color: var(--dare-navy-950) !important;
+          color: var(--dare-heading) !important;
           font-size: 1rem !important;
         }
         .dare-criterion-heading p {
@@ -934,8 +967,8 @@ def configure_page() -> None:
           padding: .3rem .65rem;
           margin: .12rem .35rem .2rem 0;
           background: var(--dare-teal-pale);
-          color: var(--dare-teal-800);
-          border: 1px solid #A7D8CB;
+          color: var(--dare-accent-text);
+          border: 1px solid var(--dare-border);
           font-size: .8rem;
           font-weight: 750;
         }
@@ -970,7 +1003,7 @@ def configure_page() -> None:
           font-weight: 650;
         }
         [data-testid="stMetricValue"] {
-          color: var(--dare-navy-950);
+          color: var(--dare-heading);
           font-size: clamp(1.45rem, 2vw, 2rem);
           font-weight: 800;
         }
@@ -978,10 +1011,10 @@ def configure_page() -> None:
         .stDownloadButton > button,
         [data-testid="stFormSubmitButton"] > button {
           min-height: 42px;
-          border: 1px solid var(--dare-navy-800);
+          border: 1px solid var(--dare-border-strong);
           border-radius: 10px;
-          background: #FFFFFF;
-          color: var(--dare-navy-900);
+          background: var(--dare-surface);
+          color: var(--dare-heading);
           font-weight: 700;
           line-height: 1.2;
           transition: background-color .15s ease, color .15s ease, box-shadow .15s ease, transform .15s ease;
@@ -990,9 +1023,9 @@ def configure_page() -> None:
         .stDownloadButton > button:hover,
         [data-testid="stFormSubmitButton"] > button:hover {
           transform: translateY(-1px);
-          background: #F0FDFA;
-          border-color: var(--dare-teal-700);
-          color: var(--dare-teal-800);
+          background: var(--dare-teal-pale);
+          border-color: var(--dare-accent);
+          color: var(--dare-accent-text);
           box-shadow: 0 6px 16px rgba(15, 118, 110, .16);
         }
         .stButton > button:focus-visible,
@@ -1028,14 +1061,14 @@ def configure_page() -> None:
           border-radius: var(--dare-radius);
         }
         [data-testid="stFileUploaderDropzone"]:hover {
-          background: #F0FDFA;
-          border-color: var(--dare-teal-700);
+          background: var(--dare-teal-pale);
+          border-color: var(--dare-accent);
         }
         [data-baseweb="tab-list"] {
           gap: .3rem;
           overflow-x: auto;
           scrollbar-width: thin;
-          background: #EEF2F6;
+          background: var(--dare-tab-track);
           padding: .32rem;
           border-radius: 11px;
         }
@@ -1047,10 +1080,50 @@ def configure_page() -> None:
           color: var(--dare-muted);
         }
         [data-baseweb="tab"][aria-selected="true"] {
-          background: #FFFFFF;
-          color: var(--dare-teal-800);
-          box-shadow: inset 0 -3px 0 var(--dare-teal-700), 0 2px 8px rgba(7, 28, 53, .08);
+          background: var(--dare-surface);
+          color: var(--dare-accent-text);
+          box-shadow: inset 0 -3px 0 var(--dare-accent), 0 2px 8px rgba(7, 28, 53, .08);
         }
+        [data-testid="stMainBlockContainer"] :is(button, [role="tab"]) p {
+          color: inherit;
+          font-weight: inherit;
+        }
+        .st-key-assessor_workflow [role="tablist"] {
+          display: flex;
+          flex-wrap: wrap;
+          gap: .5rem;
+          padding: .5rem;
+          overflow: visible;
+          border: 1px solid var(--dare-border);
+        }
+        .st-key-assessor_workflow [role="tablist"] > [role="tab"] {
+          flex: 1 1 10rem;
+          min-height: 48px;
+          white-space: normal;
+          justify-content: center;
+          font-size: .95rem;
+          font-weight: 750;
+          background: var(--dare-surface);
+          color: var(--dare-heading);
+          border: 1px solid var(--dare-border-strong);
+        }
+        .st-key-assessor_workflow [role="tablist"] > [role="tab"]:hover {
+          background: var(--dare-teal-pale);
+          border-color: var(--dare-accent);
+        }
+        .st-key-assessor_workflow [role="tablist"] > [role="tab"][aria-selected="true"] {
+          background: var(--dare-teal-800);
+          border-color: var(--dare-accent);
+          color: #FFFFFF;
+          box-shadow: inset 0 -3px 0 var(--dare-accent);
+        }
+        .st-key-assessor_workflow [role="tablist"] > [role="tab"]:focus-visible {
+          outline: 3px solid var(--dare-blue-600);
+          outline-offset: 2px;
+        }
+        .st-key-assessor_workflow :is([data-baseweb="tab-highlight"], [data-baseweb="tab-border"]) { display: none; }
+        .st-key-assessor_workspace_nav button,
+        .st-key-appraiser_workspace_nav button { min-height: 46px; }
         [role="tabpanel"] {
           padding-top: .8rem;
         }
@@ -1068,7 +1141,7 @@ def configure_page() -> None:
         [data-baseweb="select"] > div,
         [data-baseweb="base-input"] {
           min-height: 42px;
-          background: #FFFFFF !important;
+          background: var(--dare-surface) !important;
           border-color: var(--dare-border-strong) !important;
           border-width: 1px !important;
           border-radius: 9px !important;
@@ -1078,7 +1151,7 @@ def configure_page() -> None:
         [data-baseweb="textarea"] textarea,
         [data-baseweb="select"] input {
           color: var(--dare-ink) !important;
-          caret-color: var(--dare-teal-700);
+          caret-color: var(--dare-accent);
         }
         [data-baseweb="input"] > div:focus-within,
         [data-baseweb="textarea"] > div:focus-within,
@@ -1095,7 +1168,7 @@ def configure_page() -> None:
           border: 1px solid var(--dare-border);
           border-left-width: 5px;
           border-radius: 10px;
-          background: #F8FAFC;
+          background: var(--dare-surface-alt);
           color: var(--dare-ink);
         }
         [data-testid="stDataFrame"],
@@ -1103,7 +1176,7 @@ def configure_page() -> None:
           overflow: hidden;
           border: 1px solid var(--dare-border);
           border-radius: 10px;
-          background: #FFFFFF;
+          background: var(--dare-surface);
         }
         [data-testid="stImage"] img {
           max-width: 100%;
@@ -1114,8 +1187,8 @@ def configure_page() -> None:
           background-color: var(--dare-teal-700);
         }
         hr { border-color: var(--dare-border); }
-        a { color: #1D4ED8; text-underline-offset: 2px; }
-        a:hover { color: #1E40AF; }
+        a { color: var(--dare-link); text-underline-offset: 2px; }
+        a:hover { color: var(--dare-accent-text); }
         @media (max-width: 980px) {
           [data-testid="stSidebar"] {
             min-width: 226px !important;
@@ -1131,7 +1204,7 @@ def configure_page() -> None:
           div[data-testid="stMetric"] { min-height: 94px; }
           .dare-context { grid-template-columns: repeat(3, minmax(0, 1fr)); }
           .dare-context__item:nth-child(3) { border-right: 0; }
-          .dare-context__item:nth-child(n+4) { border-top: 1px solid #E2E8F0; }
+          .dare-context__item:nth-child(n+4) { border-top: 1px solid var(--dare-border); }
           .dare-summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
         }
         @media (max-width: 700px) {
@@ -1167,10 +1240,10 @@ def configure_page() -> None:
             position: static;
             grid-template-columns: repeat(2, minmax(0, 1fr));
           }
-          .dare-context__item { border-top: 1px solid #E2E8F0; }
+          .dare-context__item { border-top: 1px solid var(--dare-border); }
           .dare-context__item:nth-child(-n+2) { border-top: 0; }
           .dare-context__item:nth-child(even) { border-right: 0; }
-          .dare-context__item:nth-child(3) { border-right: 1px solid #E2E8F0; }
+          .dare-context__item:nth-child(3) { border-right: 1px solid var(--dare-border); }
           .dare-summary-grid { grid-template-columns: 1fr; }
           .dare-endpoint-summary__top { display: grid; }
           .dare-assay-path { flex-direction: column; }
@@ -1191,6 +1264,14 @@ def configure_page() -> None:
           }
         }
         @media print {
+          :root {
+            --dare-ink: #102A43;
+            --dare-muted: #52606D;
+            --dare-heading: #071C35;
+            --dare-heading-secondary: #123B5D;
+            --dare-surface: #FFFFFF;
+            --dare-surface-alt: #F6F9FB;
+          }
           [data-testid="stSidebar"], [data-testid="stHeader"] { display: none !important; }
           .stApp, [data-testid="stMainBlockContainer"] {
             background: #FFFFFF !important;
@@ -1202,13 +1283,51 @@ def configure_page() -> None:
         """,
         unsafe_allow_html=True,
     )
-    page_background = st.session_state.get("page_background_color", "#F4F7F5")
-    if not re.fullmatch(r"#[0-9A-Fa-f]{6}", str(page_background)):
-        page_background = "#F4F7F5"
-    st.markdown(
-        f"<style>:root {{ --dare-page-bg: {page_background}; }}</style>",
-        unsafe_allow_html=True,
-    )
+    page_background = str(st.session_state.get("page_background_color", ""))
+    if st.session_state.get("use_custom_workspace_background") and re.fullmatch(r"#[0-9A-Fa-f]{6}", page_background):
+        st.markdown(
+            f"<style>:root {{ --dare-page-bg: {page_background}; }}</style>",
+            unsafe_allow_html=True,
+        )
+
+
+ASSESSOR_DRAFT_FIELDS = frozenset({
+    "assessor_id", "study_id", "citation", "virus", "target_population",
+    "target_population_category", "achieved_sample_representation",
+    "sampling_frame_description", "sampling_frame_category", "sampling_recruitment_method",
+    "primary_assay_choice", "primary_assay_other", "confirmatory_assay_choices",
+    "confirmatory_assay_other", "testing_verification_population", "endpoint_procedure_consistency",
+    "numerator_provenance", "endpoint_selector", "pathway_selector", "verification_selector",
+    "synthesis_path_selector", "overview_palette_preset", "overview_palette_customize",
+})
+
+
+def assessor_draft_widget_keys() -> list[str]:
+    return [
+        key for key in st.session_state
+        if key in ASSESSOR_DRAFT_FIELDS or key.startswith((
+            "score_", "comment_", "path_count_", "overview_color_",
+        ))
+    ]
+
+
+def retain_workspace_drafts(page: str) -> None:
+    """Move Assessor widget values through non-widget state across workspace changes."""
+    previous_page = st.session_state.get("previous_workspace_page")
+    if previous_page == "Assessor" and page != "Assessor":
+        st.session_state["assessor_draft_snapshot"] = {
+            key: st.session_state[key] for key in assessor_draft_widget_keys()
+        }
+    elif page == "Assessor" and previous_page != "Assessor":
+        for key, value in st.session_state.pop("assessor_draft_snapshot", {}).items():
+            st.session_state[key] = value
+    st.session_state["previous_workspace_page"] = page
+
+    # These Home-only controls affect all workspaces, so retain their values even
+    # on runs where the corresponding widgets aren't rendered.
+    if page != "Home":
+        for key in ("use_custom_workspace_background", "page_background_color"):
+            st.session_state[key] = st.session_state[key]
 
 
 def initialize_state() -> None:
@@ -1216,6 +1335,8 @@ def initialize_state() -> None:
         "pdf_hash": None,
         "pdf_result": None,
         "assessor_pdf_model": None,
+        "assessor_source_pdf": None,
+        "assessor_upload_version": 0,
         "suggestions": {},
         "pending_citation_autofill": None,
         "citation_autofilled_value": "",
@@ -1255,6 +1376,7 @@ def initialize_state() -> None:
         "synthesis_path_selector": "serology_apparent",
         "sampling_frame_category": "",
         "page_background_color": "#F4F7F5",
+        "use_custom_workspace_background": False,
         "workspace_page": "Assessor",
     }
     for key, value in defaults.items():
@@ -1338,6 +1460,7 @@ def hero() -> None:
 
 def reset_page_background() -> None:
     st.session_state["page_background_color"] = "#F4F7F5"
+    st.session_state["use_custom_workspace_background"] = False
 
 
 def navigate_to_workspace(page: str) -> None:
@@ -1432,11 +1555,15 @@ def landing_page() -> None:
         render_section_header(
             "A",
             "Appearance",
-            "Adjust the workspace background independently from downloadable figure colors.",
+            "The workspace follows your device’s light or dark appearance by default.",
+        )
+        custom_background = st.checkbox(
+            "Use a custom workspace background", key="use_custom_workspace_background",
         )
         st.color_picker(
             "Workspace page color",
             key="page_background_color",
+            disabled=not custom_background,
             help="Changes the app workspace only. Downloadable PNG colors remain independent.",
         )
         st.button(
@@ -1468,12 +1595,22 @@ def landing_page() -> None:
 
 
 def reset_single_assessment() -> None:
+    for key in assessor_draft_widget_keys():
+        del st.session_state[key]
+    st.session_state.pop("assessor_draft_snapshot", None)
     for criterion in CRITERIA:
         st.session_state[f"score_{criterion.code}"] = None
         st.session_state[f"comment_{criterion.code}"] = ""
     st.session_state["pdf_hash"] = None
     st.session_state["pdf_result"] = None
     st.session_state["assessor_pdf_model"] = None
+    st.session_state["assessor_source_pdf"] = None
+    st.session_state["assessor_upload_version"] += 1
+    for name in ("paper_assistant_conversations", "paper_assistant_source_view"):
+        store = st.session_state.get(name, {})
+        for key in tuple(store):
+            if key.startswith("assessor_paper_assistant:"):
+                del store[key]
     st.session_state["suggestions"] = {}
     st.session_state["pending_citation_autofill"] = None
     st.session_state["citation_autofilled_value"] = ""
@@ -1486,6 +1623,24 @@ def reset_single_assessment() -> None:
     st.session_state["assessment_completed_at_utc"] = ""
     st.session_state["assessment_elapsed_seconds"] = None
     st.session_state["assessment_completed_signature"] = ""
+    st.session_state["single_endpoint"] = ENDPOINTS[0].key
+    st.session_state["single_pathway"] = ENDPOINTS[0].default_pathway
+    st.session_state["verification_design"] = "full_population"
+    st.session_state["synthesis_path_key"] = "serology_apparent"
+
+
+def sync_assessor_pdf_upload(widget_key: str | None = None) -> None:
+    st.session_state["assessor_source_pdf"] = st.session_state.get(widget_key) if widget_key else None
+    st.session_state["pdf_hash"] = None
+    st.session_state["pdf_result"] = None
+    st.session_state["assessor_pdf_model"] = None
+    st.session_state["suggestions"] = {}
+    st.session_state["pending_citation_autofill"] = None
+
+
+def remove_retained_assessor_pdf() -> None:
+    sync_assessor_pdf_upload()
+    st.session_state["assessor_upload_version"] += 1
 
 
 def utc_timestamp() -> str:
@@ -2129,12 +2284,20 @@ def document_intake(
             )
 
     with upload_col:
-        uploaded_pdf = st.file_uploader(
+        upload_key = f"assessor_pdf_upload_{st.session_state['assessor_upload_version']}"
+        widget_pdf = st.file_uploader(
             "Upload article PDF",
             type=["pdf"],
             accept_multiple_files=False,
+            key=upload_key,
+            on_change=sync_assessor_pdf_upload,
+            args=(upload_key,),
             help="The PDF is processed in memory. Text-based PDFs work best; scanned images require OCR before upload.",
         )
+        uploaded_pdf = widget_pdf if widget_pdf is not None else st.session_state.get("assessor_source_pdf")
+        if widget_pdf is None and uploaded_pdf is not None:
+            st.caption(f"Retained in this draft: {uploaded_pdf.name}")
+            st.button("Remove retained PDF", key="assessor_remove_retained_pdf", on_click=remove_retained_assessor_pdf)
         if uploaded_pdf is not None:
             pdf_bytes = uploaded_pdf.getvalue()
             file_hash = hashlib.sha256(pdf_bytes).hexdigest()
@@ -2670,6 +2833,7 @@ def single_results(
         "Reset assessment",
         use_container_width=True,
         on_click=reset_single_assessment,
+        help="Clear this Assessor draft, including its PDF and scores. Saved Appraiser records are kept.",
     )
 
 
@@ -2702,6 +2866,12 @@ def assessor_page() -> None:
         "One auditable record per study–virus–estimand, from source evidence to export.",
         status=(status_label, "success" if assessment_complete else "warning"),
     )
+    with st.container(key="assessor_workspace_nav"):
+        st.button(
+            "Open Appraiser →", type="primary", key="assessor_open_appraiser",
+            on_click=navigate_to_workspace, args=("Appraiser",),
+        )
+        st.caption("Your Assessor draft stays in this browser session until you reset it.")
     render_context_bar(
         {
             "Study": st.session_state.get("study_id") or "Not named",
@@ -2715,14 +2885,15 @@ def assessor_page() -> None:
             "Status": status_label,
         }
     )
-    endpoint_tab, study_tab, appraisal_tab, review_tab = render_workflow_steps(
-        (
-            "1 · Endpoint",
-            "2 · Study & evidence",
-            "3 · Domain appraisal",
-            "4 · Review & export",
+    with st.container(key="assessor_workflow"):
+        endpoint_tab, study_tab, appraisal_tab, review_tab = render_workflow_steps(
+            (
+                "1 · Endpoint",
+                "2 · Study & evidence",
+                "3 · Domain appraisal",
+                "4 · Review & export",
+            )
         )
-    )
     with endpoint_tab:
         endpoint_key, pathway, verification_design, synthesis_path_key = endpoint_controls()
     with study_tab:
@@ -2730,10 +2901,11 @@ def assessor_page() -> None:
             pathway, endpoint_key, verification_design, synthesis_path_key
         )
         assessor_model = st.session_state.get("assessor_pdf_model")
-        if assessor_model:
+        if assessor_model and metadata.get("source_pdf_sha256") == st.session_state.get("pdf_hash"):
             matching_candidates = [
                 candidate for candidate in assessor_model.get("candidates", [])
                 if candidate.get("endpoint_key") == endpoint_key
+                and (not metadata.get("virus") or str(candidate.get("virus", "")).casefold() == str(metadata["virus"]).strip().casefold())
             ]
             preferred_candidate_id = (
                 matching_candidates[0].get("candidate_id", "")
@@ -3333,6 +3505,47 @@ def _evidence_location_text(item: dict[str, Any]) -> str:
     )
 
 
+def _pdf_reviewed_counts(
+    candidate: dict[str, Any], overrides: dict[str, Any], synthesis_path_key: str,
+) -> tuple[dict[str, int], int | None, int | None]:
+    """Map sourced endpoint and stage counts without duplicating their meaning."""
+    def observed_count(name: str) -> int | None:
+        value = _pdf_field_value(candidate, name, overrides)
+        if type(value) is int and value >= 0:
+            return value
+        if isinstance(value, str) and re.fullmatch(r"\d+", value.strip()):
+            return int(value.strip())
+        return None
+
+    denominator = observed_count("denominator")
+    numerator = observed_count("numerator")
+    counts: dict[str, int] = {}
+    staged = synthesis_path_key.endswith(("_tier_b", "_tier_c", "_tier_d"))
+    if staged:
+        for evidence_field, count_key in (
+            ("screen_tested", "total_tested_n"),
+            ("screen_positive", "primary_positive_n"),
+            ("verification_expected", "planned_retest_n"),
+            ("verification_completed", "number_retested_n"),
+        ):
+            if (count := observed_count(evidence_field)) is not None:
+                counts[count_key] = count
+        if denominator is not None:
+            counts.setdefault("number_retested_n", denominator)
+    elif denominator is not None:
+        counts["total_tested_n"] = denominator
+    numerator_field = {
+        "prior_exposure": "confirmed_positive_n" if staged else "primary_positive_n",
+        "presumptive_igm": "igm_positive_n",
+        "presumptive_ns1": "ns1_positive_n",
+        "neutralizing_antibody": "neutralization_positive_n",
+        "confirmed_active": "molecular_positive_n",
+    }.get(candidate["endpoint_key"])
+    if numerator_field and isinstance(numerator, int):
+        counts[numerator_field] = numerator
+    return counts, numerator, denominator
+
+
 def _pdf_candidate_to_batch_row(
     model: dict[str, Any], candidate: dict[str, Any], overrides: dict[str, Any]
 ) -> tuple[dict[str, Any], dict[str, Any]]:
@@ -3348,31 +3561,14 @@ def _pdf_candidate_to_batch_row(
     pages = model.get("pages", [])
     target = clean(field("target_population"))
     frame = clean(field("sampling_frame"))
-    recruitment_parts = [
-        clean(field("site_selection")),
-        clean(field("participant_selection")),
-        clean(field("laboratory_subsampling")),
-    ]
-    recruitment = " → ".join(str(value) for value in recruitment_parts if value)
+    recruitment = " → ".join(str(value) for key in ("site_selection", "participant_selection", "laboratory_subsampling")
+                             if (value := clean(field(key))))
     primary_assay = str(clean(field("primary_assay")))
     confirmatory_assay = field("confirmatory_assay")
     if isinstance(confirmatory_assay, list):
         confirmatory_assay = "; ".join(confirmatory_assay)
     confirmatory_assay = str(clean(confirmatory_assay))
-    counts: dict[str, Any] = {}
-    denominator = field("denominator")
-    numerator = field("numerator")
-    if isinstance(denominator, int):
-        counts["total_tested_n"] = denominator
-    numerator_field = {
-        "prior_exposure": "primary_positive_n",
-        "presumptive_igm": "igm_positive_n",
-        "presumptive_ns1": "ns1_positive_n",
-        "neutralizing_antibody": "neutralization_positive_n",
-        "confirmed_active": "molecular_positive_n",
-    }.get(endpoint_key)
-    if numerator_field and isinstance(numerator, int):
-        counts[numerator_field] = numerator
+    counts, numerator, denominator = _pdf_reviewed_counts(candidate, overrides, synthesis_path_key)
     draft = suggest_scores(
         pages,
         pathway,
@@ -3412,7 +3608,7 @@ def _pdf_candidate_to_batch_row(
             "Verification design": VERIFICATION_DESIGNS[synthesis_path.verification_design],
             "Endpoint tested N": denominator if isinstance(denominator, int) else None,
             "Endpoint positive n": numerator if isinstance(numerator, int) else None,
-            "Total tested": denominator if isinstance(denominator, int) else None,
+            "Total tested": counts.get("total_tested_n"),
         }
     )
     for field_name, value in counts.items():
@@ -3429,7 +3625,7 @@ def _pdf_candidate_to_batch_row(
         "Synthesis path": synthesis_path_key,
         "Extraction engine": model.get("provenance", {}).get("extraction_engine_version", DOCUMENT_ENGINE_VERSION),
         "Rule version": model.get("provenance", {}).get("dare_arbo_rule_version", GUIDE_VERSION),
-        "SHA-256": model.get("document_id", ""),
+        "SHA-256": main_source.get("sha256") or model.get("provenance", {}).get("main_document_sha256", ""),
         "User modified": bool(overrides.get(candidate["candidate_id"])),
         "Status": "Reviewer-confirmed draft added",
     }
@@ -3452,6 +3648,8 @@ def render_paper_assistant(
     model: dict[str, Any],
     preferred_candidate_id: str = "",
     panel_key: str = "paper_assistant",
+    draft_scores: dict[str, Any] | None = None,
+    reviewer_decisions: dict[str, Any] | None = None,
 ) -> None:
     """Render the constrained document-only Paper Assistant panel."""
     candidates = model.get("candidates", [])
@@ -3534,7 +3732,8 @@ def render_paper_assistant(
         conversation_store = st.session_state.setdefault(
             "paper_assistant_conversations", {}
         )
-        conversation_key = f"{document_id}:{active_candidate_id}"
+        source_view_key = f"{panel_key}:{document_id}"
+        conversation_key = f"{source_view_key}:{active_candidate_id}"
         conversation = conversation_store.setdefault(conversation_key, [])
         if summarize_clicked:
             conversation.append(
@@ -3547,12 +3746,16 @@ def render_paper_assistant(
             )
         elif guided_clicked or free_clicked:
             question = free_question.strip() if free_clicked else guided_question
-            response = answer_paper_question(model, active_candidate_id, question)
+            response = answer_paper_question(
+                model, active_candidate_id, question,
+                criterion_context="" if criterion_context == "None" else criterion_context,
+            )
             conversation.append(
                 {
-                    "kind": "answer",
+                    "kind": "summary" if response.intent == "summary" else "answer",
                     "question": question,
-                    "response": response.to_dict(),
+                    **({"summary": summarize_paper(model, active_candidate_id)} if response.intent == "summary"
+                       else {"response": response.to_dict()}),
                     "created_at_utc": datetime.now(timezone.utc).isoformat(),
                     "document_id": document_id,
                     "candidate_id": active_candidate_id,
@@ -3597,7 +3800,7 @@ def render_paper_assistant(
                             f"View {location}",
                             key=f"{widget_prefix}_summary_source_{turn_index}_{source_index}",
                         ):
-                            st.session_state["paper_assistant_source_view"][document_id] = {
+                            st.session_state["paper_assistant_source_view"][source_view_key] = {
                                 "document": citation.get("document"),
                                 "page": citation.get("page"),
                             }
@@ -3622,22 +3825,27 @@ def render_paper_assistant(
                             f"View source · {citation.get('document', 'article')} · p. {citation.get('page', '?')}",
                             key=f"{widget_prefix}_answer_source_{turn_index}_{source_index}",
                         ):
-                            st.session_state["paper_assistant_source_view"][document_id] = {
+                            st.session_state["paper_assistant_source_view"][source_view_key] = {
                                 "document": citation.get("document"),
                                 "page": citation.get("page"),
                             }
                 if response.get("relevance"):
                     st.markdown("**DARE-Arbo relevance**")
                     st.write(response["relevance"])
+                if active_candidate_id == preferred_candidate_id and response.get("intent") == "criterion":
+                    code = next(iter(response.get("dare_concepts", [])), "")
+                    suggestion = (draft_scores or {}).get(code)
+                    if suggestion is not None:
+                        st.markdown("**Current Appraiser draft (not a paper finding)**")
+                        st.write(f"{code}: {suggestion.score if suggestion.score is not None else 'Unscored'} · {suggestion.rationale}")
+                    for name, review in (reviewer_decisions or {}).items():
+                        st.caption(f"Reviewer decision · {name.replace('_', ' ')}: {review.get('decision', '')}")
                 st.caption(
                     f"Evidence confidence: {response.get('confidence', 'UNRESOLVED')} · "
                     f"Scope: {response.get('scope_status', 'UNKNOWN')}"
                 )
                 for conflict in response.get("conflicts", []):
-                    st.warning(
-                        f"Potential discrepancy: {conflict.get('reason', 'Conflicting evidence detected')} "
-                        f"Candidates: {conflict.get('candidates', [])}"
-                    )
+                    st.warning(f"Potential discrepancy: {conflict.get('reason', 'Conflicting evidence detected')}")
                 if response.get("potential_update"):
                     st.warning(
                         "Potential update — "
@@ -3646,7 +3854,7 @@ def render_paper_assistant(
                     st.caption("No extracted value or appraisal score has been changed.")
             st.divider()
 
-        source_view = st.session_state.get("paper_assistant_source_view", {}).get(document_id)
+        source_view = st.session_state.get("paper_assistant_source_view", {}).get(source_view_key)
         if source_view:
             source_chunks = source_page_chunks(
                 model, source_view.get("document", ""), source_view.get("page", 0)
@@ -3695,6 +3903,8 @@ def batch_pdf_intake() -> None:
             accept_multiple_files=True,
             key="appraiser_supplement_pdfs",
         )
+        upload_sources = [main_pdf, *(supplements or [])] if main_pdf is not None else []
+        upload_identity = [(pdf.name, hashlib.sha256(pdf.getvalue()).hexdigest()) for pdf in upload_sources]
         if main_pdf and st.button("Read document and detect endpoints", type="primary"):
             try:
                 supplement_payload = tuple(
@@ -3718,6 +3928,9 @@ def batch_pdf_intake() -> None:
         model = st.session_state.get("appraiser_pdf_model")
         if not model:
             st.info("Upload a main article to start a traceable extraction review. Manual batch entry remains available below.")
+            return
+        if upload_identity != [(source.get("name"), source.get("sha256")) for source in model.get("sources", [])]:
+            st.info("Read the current PDF bundle to review its evidence.")
             return
 
         for warning in model.get("warnings", []):
@@ -3766,6 +3979,15 @@ def batch_pdf_intake() -> None:
             "numerator": "Numerator",
             "denominator": "Denominator",
         }
+        if "_tier_" in str(candidate.get("synthesis_path_key")):
+            field_labels.update({
+                "numerator": "Observed positive among retested",
+                "denominator": "Observed denominator among retested",
+                "screen_tested": "Total tested at screening",
+                "screen_positive": "Screening positives",
+                "verification_expected": "Expected for verification",
+                "verification_completed": "Completed verification",
+            })
         for field_id, label in field_labels.items():
             item = candidate.get("fields", {}).get(field_id, {})
             override = selected_overrides.get(field_id)
@@ -3801,18 +4023,22 @@ def batch_pdf_intake() -> None:
                 _render_pdf_evidence_item(field_labels[field_id], candidate.get("fields", {}).get(field_id, {}))
                 st.divider()
         with counts_tab:
-            for field_id in ("numerator", "denominator"):
+            for field_id in ("numerator", "denominator", "screen_tested", "screen_positive", "verification_expected", "verification_completed"):
+                if field_id not in field_labels:
+                    continue
                 _render_pdf_evidence_item(field_labels[field_id], candidate.get("fields", {}).get(field_id, {}))
             st.caption("Counts are never reconstructed from percentages or posterior expected positives. Conflicting n/N expressions remain flagged for review.")
         with evidence_tab:
             path = SYNTHESIS_PATHS_BY_KEY.get(candidate.get("synthesis_path_key"))
             pathway = ENDPOINTS_BY_KEY[candidate["endpoint_key"]].default_pathway
+            counts, _, _ = _pdf_reviewed_counts(candidate, overrides, path.key) if path else ({}, None, None)
             draft = suggest_scores(
                 model.get("pages", []),
                 pathway,
                 candidate["endpoint_key"],
                 path.verification_design if path else None,
                 synthesis_path_key=candidate.get("synthesis_path_key") if path else None,
+                counts=counts,
                 target_population=str(_pdf_field_value(candidate, "target_population", overrides) or ""),
                 sampling_frame_description=str(_pdf_field_value(candidate, "sampling_frame", overrides) or ""),
                 sampling_recruitment_method=str(_pdf_field_value(candidate, "participant_selection", overrides) or ""),
@@ -3883,6 +4109,8 @@ def batch_pdf_intake() -> None:
             model,
             preferred_candidate_id=selected_id,
             panel_key="appraiser_paper_assistant",
+            draft_scores=draft,
+            reviewer_decisions=selected_overrides,
         )
 
         if st.session_state.get("appraiser_pdf_review_notice"):
@@ -4148,6 +4376,11 @@ def appraiser_page() -> None:
         "Multi-study registry, structured batch appraisal, and synthesis-ready quality outputs.",
         status=(f"{populated_rows} batch records", "info"),
     )
+    with st.container(key="appraiser_workspace_nav"):
+        st.button(
+            "← Back to Assessor", type="primary", key="appraiser_back_assessor",
+            on_click=navigate_to_workspace, args=("Assessor",),
+        )
     render_context_bar(
         {
             "Workspace": "Batch appraisal",
@@ -5131,6 +5364,7 @@ def main() -> None:
     configure_page()
     initialize_state()
     page = sidebar()
+    retain_workspace_drafts(page)
     if page == "Home":
         landing_page()
     elif page == "Assessor":
