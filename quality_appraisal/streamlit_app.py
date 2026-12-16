@@ -261,14 +261,8 @@ def render_status_badge(label: str, tone: str = "neutral") -> str:
     )
 
 
-def render_workspace_header(
-    title: str,
-    description: str,
-    *,
-    eyebrow: str = "DARE-Arbo scientific workspace",
-    status: tuple[str, str] | None = None,
-) -> None:
-    """Render the compact working-page header used outside landing/About pages."""
+def workspace_logo_images() -> str:
+    """Render the same two partner marks at matching sizes in the workspace shell."""
     logo_html: list[str] = []
     if LOGO_PATH.exists():
         logo_html.append(
@@ -280,6 +274,17 @@ def render_workspace_header(
             + png_data_uri(prepared_square_logo(SYNERGY_LOGO_PATH.read_bytes()))
             + '" alt="Synergy NGS 2025 logo">'
         )
+    return "".join(logo_html)
+
+
+def render_workspace_header(
+    title: str,
+    description: str,
+    *,
+    eyebrow: str = "DARE-Arbo scientific workspace",
+    status: tuple[str, str] | None = None,
+) -> None:
+    """Render the compact header used on working pages."""
     status_html = render_status_badge(*(status or ("Workspace ready", "success")))
     st.markdown(
         f"""
@@ -291,7 +296,7 @@ def render_workspace_header(
             </div>
             <p>{_safe_ui_text(description)}</p>
           </div>
-          <div class="dare-workspace-header__logos">{''.join(logo_html)}</div>
+          <div class="dare-workspace-header__logos">{workspace_logo_images()}</div>
         </header>
         """,
         unsafe_allow_html=True,
@@ -456,69 +461,67 @@ def render_review_summary(result: dict[str, Any]) -> None:
     )
 
 
+WORKSPACE_PALETTE = {
+    # Light provides the blue-green and white reference treatment. Dark keeps
+    # the same hierarchy but follows the hosting Streamlit color scheme.
+    "page-bg": ("#EDF5F5", "#101B22"),
+    "surface": ("#FFFFFF", "#172630"),
+    "surface-alt": ("#F1F8FA", "#203440"),
+    "tint-blue": ("#E9F3FA", "#213847"),
+    "tab-track": ("#EAF3F5", "#12232C"),
+    "ink": ("#1A3641", "#E7F2F5"),
+    "muted": ("#47636E", "#AEC6D0"),
+    "heading": ("#15343E", "#F0F8FA"),
+    "heading-secondary": ("#264A58", "#D4E8EE"),
+    "border": ("#CBDDE1", "#415C67"),
+    "border-strong": ("#809DA7", "#7293A1"),
+    "accent": ("#176D65", "#64D8CA"),
+    "accent-text": ("#145D57", "#A4EBE1"),
+    "teal-pale": ("#E4F3F0", "#1C3C3B"),
+    "orange-pale": ("#FFF7ED", "#3B2A21"),
+    "orange-700": ("#C2410C", "#FDBA74"),
+    "blue-600": ("#286A9E", "#95CAEF"),
+    "link": ("#235F8C", "#9ACDF0"),
+    "caution": ("#7C2D12", "#FED7AA"),
+    "focus": ("#286A9E", "#95CAEF"),
+    "shadow": ("0 8px 28px rgba(24, 68, 85, .07)", "0 8px 28px rgba(0, 0, 0, .24)"),
+}
+
+
+def workspace_palette_css() -> str:
+    def declarations(index: int) -> str:
+        return "".join(f"--dare-{key}:{colors[index]};" for key, colors in WORKSPACE_PALETTE.items())
+
+    adaptive = "".join(
+        f"--dare-{key}:light-dark({light},{dark});"
+        for key, (light, dark) in WORKSPACE_PALETTE.items()
+        if key != "shadow"  # light-dark() accepts colors, not shadows.
+    )
+    return (
+        f":root {{{declarations(0)}}}"
+        f"@media (prefers-color-scheme:dark) {{:root {{{declarations(1)}}}}}"
+        # On modern browsers this takes precedence and respects the app's
+        # inherited color-scheme, including a native Settings override.
+        f"@supports (color:light-dark(white,black)) {{:root {{{adaptive}}}}}"
+    )
+
+
 def configure_page() -> None:
     st.set_page_config(
         page_title="DARE-Arbo | Arboviral Risk-of-Bias Tools",
         page_icon="🦟",
         layout="wide",
-        initial_sidebar_state="expanded",
+        initial_sidebar_state="collapsed",
     )
     st.markdown(
-        """
-        <style>
+        "<style>" + workspace_palette_css() + """
         :root {
-          color-scheme: light dark;
           --dare-navy-950: #071C35;
           --dare-navy-900: #0B2947;
           --dare-navy-800: #123B5D;
-          --dare-teal-700: #0F766E;
-          --dare-teal-800: #115E59;
-          --dare-blue-600: #2563EB;
-          --dare-orange-700: #C2410C;
-          --dare-purple-700: #6D3A91;
-          --dare-ink: #102A43;
-          --dare-muted: #52606D;
-          --dare-border: #CBD5E1;
-          --dare-border-strong: #94A3B8;
-          --dare-surface: #FFFFFF;
-          --dare-surface-alt: #F6F9FB;
-          --dare-teal-pale: #ECFDF5;
-          --dare-orange-pale: #FFF7ED;
-          --dare-focus: rgba(37, 99, 235, .24);
-          --dare-shadow: 0 10px 30px rgba(7, 28, 53, .09);
-          --dare-radius: 14px;
-          --dare-page-bg: #F4F7F5;
-          --dare-heading: #071C35;
-          --dare-heading-secondary: #123B5D;
-          --dare-accent: #0F766E;
-          --dare-accent-text: #115E59;
-          --dare-link: #1D4ED8;
-          --dare-caution: #7C2D12;
-          --dare-tab-track: #EEF2F6;
-        }
-        @media (prefers-color-scheme: dark) {
-          :root {
-            --dare-page-bg: #101923;
-            --dare-surface: #172330;
-            --dare-surface-alt: #202F40;
-            --dare-tab-track: #101923;
-            --dare-ink: #E7EEF6;
-            --dare-muted: #B9C9D9;
-            --dare-heading: #F5F9FF;
-            --dare-heading-secondary: #D5E7F7;
-            --dare-border: #43566B;
-            --dare-border-strong: #728BA5;
-            --dare-accent: #5EEAD4;
-            --dare-accent-text: #99F6E4;
-            --dare-teal-pale: #173A3B;
-            --dare-orange-pale: #3B2A21;
-            --dare-orange-700: #FDBA74;
-            --dare-blue-600: #93C5FD;
-            --dare-link: #93C5FD;
-            --dare-caution: #FED7AA;
-            --dare-focus: #7DD3FC;
-            --dare-shadow: 0 10px 30px rgba(0,0,0,.3);
-          }
+          --dare-teal-700: #176D65;
+          --dare-teal-800: #145950;
+          --dare-radius: 16px;
         }
         html, body, .stApp {
           font-family: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -541,10 +544,7 @@ def configure_page() -> None:
           width: min(100%, 1400px);
           min-height: 100vh;
           margin-inline: auto;
-          padding: 1rem clamp(1rem, 2.2vw, 2.25rem) 3rem;
-          background: var(--dare-surface);
-          border-inline: 1px solid var(--dare-border);
-          box-shadow: var(--dare-shadow);
+          padding: 1.15rem clamp(1rem, 2.6vw, 2.7rem) 3rem;
         }
         [data-testid="stMainBlockContainer"] p,
         [data-testid="stMainBlockContainer"] li,
@@ -571,81 +571,117 @@ def configure_page() -> None:
           padding-bottom: .42rem;
           border-bottom: 1px solid var(--dare-border);
         }
-        [data-testid="stSidebar"] {
-          background: linear-gradient(180deg, var(--dare-navy-950), #091F36 70%, #06182C);
-          border-right: 1px solid rgba(255, 255, 255, .1);
-          min-width: 238px !important;
-          max-width: 238px !important;
+        .st-key-workspace_top_nav {
+          position: sticky;
+          top: 3rem;
+          z-index: 11;
+          margin-bottom: .4rem;
+          padding: .7rem .85rem;
+          background: var(--dare-surface);
+          border: 1px solid var(--dare-border);
+          border-radius: 14px;
+          box-shadow: var(--dare-shadow);
         }
-        [data-testid="stSidebar"] [data-testid="stSidebarContent"] {
-          padding-top: 1rem;
-          width: 238px !important;
+        .dare-top-brand {
+          display: flex;
+          align-items: center;
+          gap: .6rem;
+          min-height: 40px;
+          white-space: nowrap;
         }
-        [data-testid="stSidebar"] p,
-        [data-testid="stSidebar"] label,
-        [data-testid="stSidebar"] span,
-        [data-testid="stSidebar"] small { color: #CBD5E1; }
-        [data-testid="stSidebar"] a { color: #7DD3FC; }
-        [data-testid="stSidebar"] a:hover { color: #BAE6FD; }
-        [data-testid="stSidebar"] h1,
-        [data-testid="stSidebar"] h2,
-        [data-testid="stSidebar"] h3,
-        [data-testid="stSidebar"] strong { color: #FFFFFF; }
-        [data-testid="stSidebar"] .stRadio label {
-          min-height: 44px;
-          padding: .58rem .72rem;
-          border-radius: 10px;
-          transition: background-color .16s ease, box-shadow .16s ease;
+        .dare-top-brand__mark {
+          display: grid;
+          place-items: center;
+          width: 34px;
+          height: 34px;
+          border-radius: 11px;
+          background: var(--dare-teal-pale);
+          color: var(--dare-accent-text);
+          font-size: .66rem;
+          font-weight: 850;
         }
-        [data-testid="stSidebar"] .stRadio label:hover {
-          background: rgba(15, 118, 110, .28);
+        .dare-top-brand strong {
+          color: var(--dare-heading);
+          font-size: 1.04rem;
+          letter-spacing: -.02em;
         }
-        [data-testid="stSidebar"] .stRadio [role="radiogroup"] {
-          gap: .2rem;
+        .st-key-workspace_top_nav [role="radiogroup"] {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: .32rem;
         }
-        [data-testid="stSidebar"] .stRadio input[type="radio"] {
-          position: absolute;
-          opacity: 0;
-          pointer-events: none;
-        }
-        [data-testid="stSidebar"] .stRadio [role="radiogroup"] > label:nth-child(1)::before,
-        [data-testid="stSidebar"] .stRadio [role="radiogroup"] > label:nth-child(2)::before,
-        [data-testid="stSidebar"] .stRadio [role="radiogroup"] > label:nth-child(4)::before,
-        [data-testid="stSidebar"] .stRadio [role="radiogroup"] > label:nth-child(5)::before,
-        [data-testid="stSidebar"] .stRadio [role="radiogroup"] > label:nth-child(6)::before {
-          position: absolute;
-          top: -.95rem;
-          left: .15rem;
-          color: #7DD3FC;
-          font-size: .64rem;
-          font-weight: 800;
-          letter-spacing: .13em;
-        }
-        [data-testid="stSidebar"] .stRadio [role="radiogroup"] > label:nth-child(1),
-        [data-testid="stSidebar"] .stRadio [role="radiogroup"] > label:nth-child(2),
-        [data-testid="stSidebar"] .stRadio [role="radiogroup"] > label:nth-child(4),
-        [data-testid="stSidebar"] .stRadio [role="radiogroup"] > label:nth-child(5),
-        [data-testid="stSidebar"] .stRadio [role="radiogroup"] > label:nth-child(6) {
+        .st-key-workspace_top_nav [role="radiogroup"] > label {
           position: relative;
-          margin-top: 1.15rem;
+          min-height: 42px;
+          padding: .35rem .68rem;
+          border: 1px solid transparent;
+          border-radius: 9px;
+          white-space: nowrap;
+          margin: 0;
         }
-        [data-testid="stSidebar"] .stRadio [role="radiogroup"] > label:nth-child(1)::before { content: "OVERVIEW"; }
-        [data-testid="stSidebar"] .stRadio [role="radiogroup"] > label:nth-child(2)::before { content: "ASSESS"; }
-        [data-testid="stSidebar"] .stRadio [role="radiogroup"] > label:nth-child(4)::before { content: "DESIGN"; }
-        [data-testid="stSidebar"] .stRadio [role="radiogroup"] > label:nth-child(5)::before { content: "REFERENCE"; }
-        [data-testid="stSidebar"] .stRadio [role="radiogroup"] > label:nth-child(6)::before { content: "SYSTEM"; }
-        [data-testid="stSidebar"] label:has(input[type="radio"]:checked) {
-          background: rgba(15, 118, 110, .38);
-          box-shadow: inset 4px 0 0 #5EEAD4;
+        .st-key-workspace_top_nav [role="radiogroup"] > label > div:first-of-type:has(+ div):not(:has(input)) {
+          display: none;
         }
-        [data-testid="stSidebar"] label:has(input[type="radio"]:checked) p {
-          color: #FFFFFF;
-          font-weight: 750;
+        .st-key-workspace_top_nav [role="radiogroup"] > label p {
+          color: var(--dare-heading-secondary);
+          font-weight: 650;
+          font-size: .86rem;
         }
-        [data-testid="stSidebar"] [data-testid="stExpander"] {
-          background: rgba(255,255,255,.07);
-          border-color: rgba(255,255,255,.16);
+        .st-key-workspace_top_nav [role="radiogroup"] > label:hover {
+          background: var(--dare-surface-alt);
         }
+        .st-key-workspace_top_nav [role="radiogroup"] > label:has(input:checked) {
+          background: var(--dare-teal-pale);
+          border-color: var(--dare-border);
+          box-shadow: inset 0 -2px 0 var(--dare-accent);
+        }
+        .st-key-workspace_top_nav [role="radiogroup"] > label:has(input:checked) p {
+          color: var(--dare-accent-text);
+          font-weight: 800;
+        }
+        .st-key-workspace_top_nav [role="radiogroup"] > label:has(input:focus-visible) {
+          outline: 2px solid var(--dare-focus);
+          outline-offset: 2px;
+        }
+        .st-key-workspace_top_nav [data-testid="stPopoverButton"] {
+          min-height: 42px;
+          background: var(--dare-surface-alt);
+          color: var(--dare-heading);
+          border-color: var(--dare-border);
+        }
+        .dare-dashboard-hero {
+          display: flex;
+          align-items: flex-start;
+          justify-content: space-between;
+          gap: 1.25rem;
+          padding: clamp(1.25rem, 3.5vw, 2.8rem);
+          background: linear-gradient(115deg, var(--dare-tint-blue), var(--dare-teal-pale));
+          border: 1px solid var(--dare-border);
+          border-radius: 20px;
+        }
+        .dare-dashboard-hero h1 { max-width: 24ch; margin: .25rem 0 .65rem; }
+        .dare-dashboard-hero p { max-width: 62ch; margin: 0; }
+        .dare-dashboard-hero .dare-eyebrow { color: var(--dare-accent-text); }
+        .dare-dashboard-card {
+          display: flex;
+          flex-direction: column;
+          gap: .55rem;
+          min-height: 196px;
+          padding: 1.12rem;
+          background: var(--dare-surface);
+          border: 1px solid var(--dare-border);
+          border-radius: var(--dare-radius);
+          box-shadow: var(--dare-shadow);
+        }
+        .dare-dashboard-card h3 {
+          margin: 0 !important;
+          padding: 0 !important;
+          border: 0 !important;
+        }
+        .dare-dashboard-card p { margin: 0; font-size: .9rem; }
+        .dare-dashboard-card .dare-status { margin-top: auto; }
+        .dare-dashboard-card .dare-kicker { color: var(--dare-accent-text); }
         .dare-hero {
           position: relative;
           overflow: hidden;
@@ -680,16 +716,17 @@ def configure_page() -> None:
           gap: 1.5rem;
           padding: .9rem 1.1rem;
           margin: 0 0 .72rem;
-          color: #FFFFFF;
-          background: linear-gradient(120deg, var(--dare-navy-950), var(--dare-navy-800));
+          color: var(--dare-heading);
+          background: linear-gradient(115deg, var(--dare-surface), var(--dare-tint-blue));
+          border: 1px solid var(--dare-border);
           border-radius: 13px;
-          border-bottom: 4px solid var(--dare-teal-700);
-          box-shadow: 0 7px 18px rgba(7, 28, 53, .12);
+          border-left: 4px solid var(--dare-accent);
+          box-shadow: var(--dare-shadow);
         }
         .dare-workspace-header__copy { min-width: 0; }
         .dare-eyebrow,
         .dare-kicker {
-          color: #99F6E4;
+          color: var(--dare-accent-text);
           font-size: .7rem;
           line-height: 1.2;
           font-weight: 800;
@@ -704,14 +741,14 @@ def configure_page() -> None:
         }
         .dare-workspace-header h1 {
           margin: .08rem 0 !important;
-          color: #FFFFFF !important;
+          color: var(--dare-heading) !important;
           font-size: clamp(1.35rem, 2vw, 1.82rem) !important;
           line-height: 1.1 !important;
           letter-spacing: -.015em !important;
         }
         .dare-workspace-header p {
           margin: .12rem 0 0;
-          color: #DDEAF4 !important;
+          color: var(--dare-muted) !important;
           font-size: .84rem;
           line-height: 1.35 !important;
         }
@@ -748,15 +785,7 @@ def configure_page() -> None:
         .dare-status--success { color: #065F46; background: #ECFDF5; border-color: #6EE7B7; }
         .dare-status--warning { color: #92400E; background: #FFFBEB; border-color: #FCD34D; }
         .dare-status--danger { color: #991B1B; background: #FEF2F2; border-color: #FCA5A5; }
-        .dare-workspace-header .dare-status--success {
-          color: #D1FAE5;
-          background: rgba(16,185,129,.15);
-          border-color: rgba(110,231,183,.55);
-        }
         .dare-context {
-          position: sticky;
-          top: 2.9rem;
-          z-index: 8;
           display: grid;
           grid-template-columns: repeat(5, minmax(0, 1fr));
           margin: 0 0 .85rem;
@@ -1190,13 +1219,6 @@ def configure_page() -> None:
         a { color: var(--dare-link); text-underline-offset: 2px; }
         a:hover { color: var(--dare-accent-text); }
         @media (max-width: 980px) {
-          [data-testid="stSidebar"] {
-            min-width: 226px !important;
-            max-width: 226px !important;
-          }
-          [data-testid="stSidebar"] [data-testid="stSidebarContent"] {
-            width: 226px !important;
-          }
           [data-testid="stMainBlockContainer"] {
             padding: 1rem 1rem 2.5rem;
             border-inline: 0;
@@ -1206,10 +1228,15 @@ def configure_page() -> None:
           .dare-context__item:nth-child(3) { border-right: 0; }
           .dare-context__item:nth-child(n+4) { border-top: 1px solid var(--dare-border); }
           .dare-summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+          .dare-top-brand__mark { display: none; }
         }
         @media (max-width: 700px) {
           html { font-size: 15px; }
           [data-testid="stMainBlockContainer"] { padding: .8rem .75rem 2rem; }
+          .st-key-workspace_top_nav { position: static; padding: .6rem .7rem; }
+          .st-key-workspace_top_nav [role="radiogroup"] > label { padding-inline: .5rem; }
+          .dare-dashboard-card { min-height: 0; }
+          .dare-dashboard-hero { flex-wrap: wrap; }
           .dare-hero { padding: 0; border-radius: 12px; }
           .dare-hero > img { display: none; }
           .dare-mobile-brand {
@@ -1272,7 +1299,7 @@ def configure_page() -> None:
             --dare-surface: #FFFFFF;
             --dare-surface-alt: #F6F9FB;
           }
-          [data-testid="stSidebar"], [data-testid="stHeader"] { display: none !important; }
+          .st-key-workspace_top_nav, [data-testid="stHeader"] { display: none !important; }
           .stApp, [data-testid="stMainBlockContainer"] {
             background: #FFFFFF !important;
             box-shadow: none !important;
@@ -1323,13 +1350,6 @@ def retain_workspace_drafts(page: str) -> None:
             st.session_state[key] = value
     st.session_state["previous_workspace_page"] = page
 
-    # These Home-only controls affect all workspaces, so retain their values even
-    # on runs where the corresponding widgets aren't rendered.
-    if page != "Home":
-        for key in ("use_custom_workspace_background", "page_background_color"):
-            st.session_state[key] = st.session_state[key]
-
-
 def initialize_state() -> None:
     defaults: dict[str, Any] = {
         "pdf_hash": None,
@@ -1376,13 +1396,15 @@ def initialize_state() -> None:
         "verification_selector": "full_population",
         "synthesis_path_selector": "serology_apparent",
         "sampling_frame_category": "",
-        "page_background_color": "#F4F7F5",
+        "page_background_color": WORKSPACE_PALETTE["page-bg"][0],
         "use_custom_workspace_background": False,
-        "workspace_page": "Assessor",
+        "workspace_page": "Dashboard",
     }
     for key, value in defaults.items():
         if key not in st.session_state:
             st.session_state[key] = value
+    if st.session_state["workspace_page"] == "Home":
+        st.session_state["workspace_page"] = "Dashboard"
     for criterion in CRITERIA:
         st.session_state.setdefault(f"score_{criterion.code}", None)
         st.session_state.setdefault(f"comment_{criterion.code}", "")
@@ -1460,7 +1482,7 @@ def hero() -> None:
 
 
 def reset_page_background() -> None:
-    st.session_state["page_background_color"] = "#F4F7F5"
+    st.session_state["page_background_color"] = WORKSPACE_PALETTE["page-bg"][0]
     st.session_state["use_custom_workspace_background"] = False
 
 
@@ -1468,131 +1490,129 @@ def navigate_to_workspace(page: str) -> None:
     st.session_state["workspace_page"] = page
 
 
-def sidebar() -> str:
-    if LOGO_PATH.exists() and SYNERGY_LOGO_PATH.exists():
-        logo_columns = st.sidebar.columns([1, 1], gap="small")
-        logo_columns[0].image(str(LOGO_PATH), width=84)
-        logo_columns[1].image(prepared_square_logo(SYNERGY_LOGO_PATH.read_bytes()), width=84)
-    elif LOGO_PATH.exists():
-        st.sidebar.image(str(LOGO_PATH), width=88)
-    elif SYNERGY_LOGO_PATH.exists():
-        st.sidebar.image(prepared_square_logo(SYNERGY_LOGO_PATH.read_bytes()), width=84)
-    st.sidebar.markdown("### DARE-Arbo")
-    st.sidebar.caption("Expert scientific workspace")
-    page = st.sidebar.radio(
-        "Workspace",
-        (
-            "Home",
-            "Assessor",
-            "Appraiser",
-            "DARE-Arbo Designer",
-            "Framework",
-            "About & deployment",
-        ),
-        label_visibility="collapsed",
-        key="workspace_page",
-    )
-    st.sidebar.markdown("---")
-    st.sidebar.markdown(f"[Support · {CONTACT_EMAIL}](mailto:{CONTACT_EMAIL})")
-    st.sidebar.caption("Appearance and feedback controls are available on Home.")
-    st.sidebar.caption("The total is a continuous methodological-quality score. DARE-Arbo does not impose low/moderate/high bands.")
-    st.sidebar.caption(GUIDE_VERSION)
+TOP_WORKSPACES = {
+    "Dashboard": "Dashboard",
+    "Assessor": "Assessor",
+    "Appraiser": "Appraiser",
+    "DARE-Arbo Designer": "Designer",
+    "Framework": "Framework",
+    "About & deployment": "About",
+}
+
+
+def top_navigation() -> str:
+    with st.container(key="workspace_top_nav"):
+        brand, navigation, appearance = st.columns([1.15, 5.4, 1.3], gap="small", vertical_alignment="center")
+        brand.markdown(
+            '<div class="dare-top-brand"><span class="dare-top-brand__mark" aria-hidden="true">DA</span>'
+            '<strong>DARE-Arbo</strong></div>',
+            unsafe_allow_html=True,
+        )
+        page = navigation.radio(
+            "Workspace navigation",
+            list(TOP_WORKSPACES),
+            format_func=TOP_WORKSPACES.__getitem__,
+            horizontal=True,
+            label_visibility="collapsed",
+            key="workspace_page",
+        )
+        with appearance.popover("Appearance", use_container_width=True):
+            st.markdown("**Theme & background**")
+            st.caption(
+                "The workspace follows your theme. To choose Light, Dark, or the system theme, "
+                "open the app menu (⋮) → Settings."
+            )
+            custom_background = st.checkbox(
+                "Use a custom workspace background", key="use_custom_workspace_background",
+            )
+            st.color_picker(
+                "Workspace page color",
+                key="page_background_color",
+                disabled=not custom_background,
+                help="Changes only the workspace background, not the download palette.",
+            )
+            st.button("Reset workspace color", key="reset_page_background", on_click=reset_page_background)
     return page
 
 
-def landing_page() -> None:
-    hero()
+def dashboard_page() -> None:
     st.markdown(
-        "### From study evidence to transparent, endpoint-specific appraisal"
+        f"""
+        <section class="dare-dashboard-hero" aria-labelledby="dare-dashboard-title">
+          <div>
+            <div class="dare-eyebrow">DARE-Arbo · Dashboard</div>
+            <h1 id="dare-dashboard-title">Arbovirus evidence, from study design to synthesis</h1>
+            <p>Appraise one study outcome, compare assessment records, or plan a surveillance study.</p>
+          </div>
+          <div class="dare-workspace-header__logos">{workspace_logo_images()}</div>
+        </section>
+        """,
+        unsafe_allow_html=True,
     )
-    st.caption(
-        "Choose a workspace. Each tool preserves the DARE-Arbo study–virus–estimand "
-        "unit and its assay, denominator, estimator, and audit trail."
+    st.subheader("Workspaces")
+    snapshot = st.session_state.get("assessor_draft_snapshot", {})
+    has_draft = bool(
+        st.session_state.get("assessor_source_pdf")
+        or any(
+            value is not None and value != ""
+            for key, value in snapshot.items()
+            if key in {"study_id", "citation", "virus", "target_population"}
+            or key.startswith(("score_", "comment_", "path_count_"))
+        )
     )
+    registry_size = len(st.session_state["registry"])
     workspace_cards = [
         (
+            "01 · Assess",
             "Assessor",
-            "Appraise one article outcome",
             "Extract PDF evidence, define the endpoint pathway, score 12 criteria, and export an auditable record.",
-            "Open Assessor",
+            "Resume Assessor" if has_draft else "Open Assessor",
+            ("Draft in this session", "warning") if has_draft else ("Single-study workspace", "neutral"),
         ),
         (
+            "02 · Appraise",
             "Appraiser",
-            "Synthesize multiple appraisals",
             "Import Assessor records, manage rapid batch rows, inspect domain patterns, and export synthesis tables.",
             "Open Appraiser",
+            (f"{registry_size} saved in this session", "info"),
         ),
         (
+            "03 · Design",
             "DARE-Arbo Designer",
-            "Design a surveillance study",
             "Balance population coverage, assay architecture, estimator-ready counts, and reproducible reporting.",
             "Open Designer",
+            ("Surveillance planning workspace", "success"),
         ),
     ]
     columns = st.columns(3)
-    for column, (page, title, description, button_label) in zip(columns, workspace_cards):
+    for column, (step, page, description, button_label, badge) in zip(columns, workspace_cards):
         with column:
             st.markdown(
                 f"""
-                <article class="dare-card" style="min-height:178px">
-                  <span class="dare-kicker">{_safe_ui_text(page)}</span>
-                  <h3 style="margin-top:.45rem">{_safe_ui_text(title)}</h3>
-                  <p class="muted">{_safe_ui_text(description)}</p>
+                <article class="dare-dashboard-card">
+                  <span class="dare-kicker">{_safe_ui_text(step)}</span>
+                  <h3>{_safe_ui_text(TOP_WORKSPACES[page])}</h3>
+                  <p>{_safe_ui_text(description)}</p>
+                  {render_status_badge(*badge)}
                 </article>
                 """,
                 unsafe_allow_html=True,
             )
             st.button(
                 button_label,
-                key=f"home_open_{page}",
+                key=f"dashboard_open_{page}",
                 type="primary" if page == "Assessor" else "secondary",
                 use_container_width=True,
                 on_click=navigate_to_workspace,
                 args=(page,),
             )
 
-    utility_left, utility_right = st.columns([1, 1])
-    with utility_left:
-        render_section_header(
-            "A",
-            "Appearance",
-            "The workspace follows your device’s light or dark appearance by default.",
-        )
-        custom_background = st.checkbox(
-            "Use a custom workspace background", key="use_custom_workspace_background",
-        )
-        st.color_picker(
-            "Workspace page color",
-            key="page_background_color",
-            disabled=not custom_background,
-            help="Changes the app workspace only. Downloadable PNG colors remain independent.",
-        )
-        st.button(
-            "Reset workspace color",
-            on_click=reset_page_background,
-            use_container_width=True,
-            key="reset_page_background",
-        )
-    with utility_right:
-        render_section_header(
-            "B",
-            "Reference and support",
-            "Open the scientific rules or contact the project team without interrupting an appraisal.",
-        )
-        action_cols = st.columns(2)
-        action_cols[0].button(
-            "Open Framework",
-            use_container_width=True,
-            on_click=navigate_to_workspace,
-            args=("Framework",),
-        )
-        action_cols[1].button(
-            "About & deployment",
-            use_container_width=True,
-            on_click=navigate_to_workspace,
-            args=("About & deployment",),
-        )
-        st.markdown(f"Questions and technical support: [{CONTACT_EMAIL}](mailto:{CONTACT_EMAIL})")
+    st.subheader("Reference and support")
+    framework, about = st.columns(2)
+    framework.button("Open Framework", use_container_width=True, on_click=navigate_to_workspace, args=("Framework",))
+    about.button("About & deployment", use_container_width=True, on_click=navigate_to_workspace, args=("About & deployment",))
+    st.caption(GUIDE_VERSION)
+    st.markdown(f"Questions and technical support: [{CONTACT_EMAIL}](mailto:{CONTACT_EMAIL})")
 
 
 def reset_single_assessment() -> None:
@@ -5494,10 +5514,10 @@ def feedback_panel(page: str) -> None:
 def main() -> None:
     configure_page()
     initialize_state()
-    page = sidebar()
+    page = top_navigation()
     retain_workspace_drafts(page)
-    if page == "Home":
-        landing_page()
+    if page == "Dashboard":
+        dashboard_page()
     elif page == "Assessor":
         assessor_page()
     elif page == "Appraiser":
@@ -5508,7 +5528,7 @@ def main() -> None:
         framework_page()
     else:
         about_page()
-    if page in {"Home", "About & deployment"}:
+    if page in {"Dashboard", "About & deployment"}:
         feedback_panel(page)
 
 
