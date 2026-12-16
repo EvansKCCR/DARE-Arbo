@@ -522,6 +522,8 @@ def configure_page() -> None:
           --dare-teal-700: #176D65;
           --dare-teal-800: #145950;
           --dare-radius: 16px;
+          --dare-toolbar-clearance: 4rem;
+          --dare-page-gutter: clamp(1rem, 2.6vw, 2.7rem);
         }
         html, body, .stApp {
           font-family: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -544,7 +546,8 @@ def configure_page() -> None:
           width: min(100%, 1400px);
           min-height: 100vh;
           margin-inline: auto;
-          padding: 1.15rem clamp(1rem, 2.6vw, 2.7rem) 3rem;
+          /* Streamlit's toolbar is outside the content flow. */
+          padding: var(--dare-toolbar-clearance) var(--dare-page-gutter) 3rem;
         }
         [data-testid="stMainBlockContainer"] p,
         [data-testid="stMainBlockContainer"] li,
@@ -571,22 +574,31 @@ def configure_page() -> None:
           padding-bottom: .42rem;
           border-bottom: 1px solid var(--dare-border);
         }
-        .st-key-workspace_shell {
-          position: sticky;
-          top: 3rem;
-          z-index: 11;
-        }
-        .st-key-workspace_top_nav {
-          padding: .5rem .62rem;
-          background: var(--dare-surface);
+        /* Leave both workspace rows in flow so neither can scroll under the native toolbar. */
+        .st-key-workspace_top_nav, .st-key-workspace_toolbar {
+          padding: .5rem .65rem;
           border: 1px solid var(--dare-border);
           border-radius: 12px;
         }
+        .st-key-workspace_top_nav { background: var(--dare-surface); }
         .st-key-workspace_toolbar {
-          padding: .38rem .62rem;
           background: var(--dare-tint-blue);
-          border: 1px solid var(--dare-border);
-          border-radius: 12px;
+        }
+        .st-key-workspace_top_nav [data-testid="stHorizontalBlock"],
+        .st-key-workspace_toolbar [data-testid="stHorizontalBlock"] {
+          display: grid;
+          align-items: center;
+          gap: .4rem;
+        }
+        .st-key-workspace_top_nav [data-testid="stHorizontalBlock"] {
+          grid-template-columns: minmax(9.5rem, 1.3fr) repeat(4, minmax(6.8rem, 1fr)) minmax(10.5rem, 1.25fr);
+        }
+        .st-key-workspace_toolbar [data-testid="stHorizontalBlock"] {
+          grid-template-columns: minmax(0, 1fr) minmax(7.5rem, max-content);
+        }
+        .st-key-workspace_shell [data-testid="stHorizontalBlock"] > [data-testid="stColumn"] {
+          width: 100% !important;
+          min-width: 0 !important;
         }
         .dare-top-brand {
           display: flex;
@@ -607,54 +619,62 @@ def configure_page() -> None:
           font-size: .66rem;
           font-weight: 850;
         }
-        .dare-top-brand__mark svg,
-        .dare-toolbar-context svg,
+        .dare-shell-icon {
+          flex: 0 0 auto;
+          font-size: 21px;
+          line-height: 1;
+        }
         .dare-workspace-icon svg { width: 21px; height: 21px; }
         .dare-top-brand strong {
           color: var(--dare-heading);
           font-size: 1.04rem;
           letter-spacing: -.02em;
         }
-        .st-key-workspace_top_nav .stButton > button {
-          min-height: 46px;
-          padding: .35rem .55rem;
+        [class*="st-key-workspace_nav_item_"] button {
           background: transparent;
           color: var(--dare-heading-secondary);
+        }
+        [class*="st-key-workspace_nav_item_"] button,
+        .st-key-workspace_shell [data-testid="stPopoverButton"] {
+          min-height: 44px;
+          padding: .35rem .5rem;
           border: 1px solid transparent;
           border-radius: 7px;
           box-shadow: none;
           font-weight: 750;
-          white-space: nowrap;
         }
-        .st-key-workspace_top_nav .stButton > button p,
-        .st-key-workspace_toolbar [data-testid="stPopoverButton"] p {
-          font-size: .86rem;
+        [class*="st-key-workspace_nav_item_"] button p,
+        .st-key-workspace_shell [data-testid="stPopoverButton"] p {
+          color: inherit;
+          font-size: .875rem;
+          line-height: 1.25;
+          white-space: normal;
         }
-        .st-key-workspace_top_nav .stButton > button:hover {
+        .st-key-workspace_shell [data-testid="stPopoverButton"] {
+          background: var(--dare-surface);
+          color: var(--dare-heading);
+          border-color: var(--dare-border);
+        }
+        [class*="st-key-workspace_nav_item_"] button:is(:hover, :active),
+        .st-key-workspace_shell [data-testid="stPopoverButton"]:is(:hover, :active) {
           background: var(--dare-surface-alt);
           color: var(--dare-heading);
           border-color: var(--dare-border);
           transform: none;
           box-shadow: none;
         }
-        .st-key-workspace_top_nav .stButton > button:is([kind="primary"], [data-testid="stBaseButton-primary"]),
-        .st-key-workspace_top_nav .st-key-workspace_more_active [data-testid="stPopoverButton"] {
+        .st-key-workspace_nav_item_current button,
+        .st-key-workspace_nav_item_current button:is(:hover, :active),
+        .st-key-workspace_more_active [data-testid="stPopoverButton"],
+        .st-key-workspace_more_active [data-testid="stPopoverButton"]:is(:hover, :active) {
           background: var(--dare-tint-blue);
           color: var(--dare-heading);
           border-color: var(--dare-border);
           box-shadow: inset 0 -3px 0 var(--dare-blue-600);
         }
-        .st-key-workspace_top_nav button:focus-visible,
-        .st-key-workspace_toolbar button:focus-visible {
+        .st-key-workspace_shell button:focus-visible {
           outline: 2px solid var(--dare-focus);
           outline-offset: 2px;
-        }
-        .st-key-workspace_top_nav [data-testid="stPopoverButton"],
-        .st-key-workspace_toolbar [data-testid="stPopoverButton"] {
-          min-height: 42px;
-          background: var(--dare-surface);
-          color: var(--dare-heading);
-          border-color: var(--dare-border);
         }
         .dare-toolbar-context {
           display: flex;
@@ -666,7 +686,7 @@ def configure_page() -> None:
           font-size: .86rem;
         }
         .dare-toolbar-context strong { color: var(--dare-heading); }
-        .dare-toolbar-context svg { color: var(--dare-accent-text); flex-shrink: 0; }
+        .dare-toolbar-context .dare-shell-icon { color: var(--dare-accent-text); }
         .dare-workspace-icon {
           display: inline-grid;
           place-items: center;
@@ -1157,7 +1177,9 @@ def configure_page() -> None:
           outline: 2px solid var(--dare-focus);
           outline-offset: 2px;
         }
-        [data-testid="stTabs"] :is([data-baseweb="tab-highlight"], [data-baseweb="tab-border"]) { display: none; }
+        [data-testid="stTabs"] :is([data-baseweb="tab-highlight"], [data-baseweb="tab-border"], .react-aria-SelectionIndicator) {
+          display: none;
+        }
         [data-testid="stMainBlockContainer"] :is(button, [role="tab"]) p {
           color: inherit;
           font-weight: inherit;
@@ -1230,8 +1252,9 @@ def configure_page() -> None:
         a { color: var(--dare-link); text-underline-offset: 2px; }
         a:hover { color: var(--dare-accent-text); }
         @media (max-width: 980px) {
+          :root { --dare-page-gutter: 1rem; }
           [data-testid="stMainBlockContainer"] {
-            padding: 1rem 1rem 2.5rem;
+            padding-bottom: 2.5rem;
             border-inline: 0;
           }
           div[data-testid="stMetric"] { min-height: 94px; }
@@ -1240,30 +1263,21 @@ def configure_page() -> None:
           .dare-context__item:nth-child(n+4) { border-top: 1px solid var(--dare-border); }
           .dare-summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
           .st-key-workspace_top_nav [data-testid="stHorizontalBlock"] {
-            flex-wrap: wrap;
-            gap: .3rem;
+            grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(9rem, 1.3fr);
           }
-          .st-key-workspace_top_nav [data-testid="stHorizontalBlock"] > [data-testid="stColumn"] {
-            min-width: 0 !important;
-            flex: 1 1 7.25rem !important;
-          }
-          .st-key-workspace_top_nav [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:first-child,
-          .st-key-workspace_top_nav [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:last-child {
-            flex-basis: 9.25rem !important;
+          .st-key-workspace_top_nav [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:first-child {
+            grid-column: 1 / -1;
           }
         }
         @media (max-width: 700px) {
           html { font-size: 15px; }
-          [data-testid="stMainBlockContainer"] { padding: .8rem .75rem 2rem; }
-          .st-key-workspace_shell { position: static; }
-          .st-key-workspace_top_nav { padding: .5rem .65rem; }
-          .st-key-workspace_toolbar [data-testid="stHorizontalBlock"] {
-            flex-wrap: wrap;
-            gap: .3rem;
+          :root { --dare-page-gutter: .75rem; }
+          [data-testid="stMainBlockContainer"] { padding-bottom: 2rem; }
+          .st-key-workspace_top_nav [data-testid="stHorizontalBlock"] {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
           }
-          .st-key-workspace_toolbar [data-testid="stHorizontalBlock"] > [data-testid="stColumn"] {
-            min-width: 0 !important;
-            flex: 1 1 9rem !important;
+          .st-key-workspace_top_nav [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:last-child {
+            grid-column: 1 / -1;
           }
           .dare-dashboard-card { min-height: 0; }
           .dare-dashboard-hero { flex-wrap: wrap; }
@@ -1308,7 +1322,7 @@ def configure_page() -> None:
         }
         @media (max-width: 420px) {
           html { font-size: 14.5px; }
-          [data-testid="stMainBlockContainer"] { padding-inline: .55rem; }
+          :root { --dare-page-gutter: .55rem; }
           .dare-card { padding: .85rem; }
           div[data-testid="stMetric"] { padding: .75rem .8rem; }
         }
@@ -1335,6 +1349,7 @@ def configure_page() -> None:
             box-shadow: none !important;
             border: 0 !important;
           }
+          [data-testid="stMainBlockContainer"] { padding-top: 0; }
         }
         </style>
         """,
@@ -1554,14 +1569,22 @@ def workspace_icon(page: str) -> str:
     )
 
 
+def shell_icon(page: str) -> str:
+    icon = WORKSPACE_NAV[page][1]
+    return f'<span class="dare-shell-icon" data-testid="stIconMaterial" aria-hidden="true">{icon}</span>'
+
+
 def workspace_navigation_button(target: str, active: str) -> None:
     key, icon = WORKSPACE_NAV[target]
-    st.button(
-        TOP_WORKSPACES[target], icon=f":material/{icon}:",
-        key=f"top_workspace_{key}", type="primary" if active == target else "secondary",
-        use_container_width=True, on_click=navigate_to_workspace, args=(target,),
-        help="Current workspace" if active == target else f"Open {TOP_WORKSPACES[target]}",
-    )
+    selected = target == active
+    # The keyed wrapper is independent of Streamlit's internal button/tooltip markup.
+    with st.container(key=f"workspace_nav_item_{'current' if selected else key}"):
+        st.button(
+            TOP_WORKSPACES[target], icon=f":material/{icon}:",
+            key=f"top_workspace_{key}", type="tertiary",
+            use_container_width=True, on_click=navigate_to_workspace, args=(target,),
+            help="Current workspace" if selected else f"Open {TOP_WORKSPACES[target]}",
+        )
 
 
 def top_navigation() -> str:
@@ -1571,12 +1594,11 @@ def top_navigation() -> str:
     with st.container(key="workspace_shell"):
         with st.container(key="workspace_top_nav"):
             brand, *tabs, more = st.columns(
-                [1.7, 1.12, 1, 1, 1, 1.65], gap="small", vertical_alignment="center",
+                [1.7, 1.12, 1, 1, 1, 1.65], gap="small",
             )
-            brand.markdown(
+            brand.html(
                 '<div class="dare-top-brand"><span class="dare-top-brand__mark">'
-                f'{workspace_icon("Dashboard")}</span><strong>DARE-Arbo</strong></div>',
-                unsafe_allow_html=True,
+                f'{shell_icon("Dashboard")}</span><strong>DARE-Arbo</strong></div>',
             )
             for column, target in zip(tabs, primary):
                 with column:
@@ -1588,11 +1610,10 @@ def top_navigation() -> str:
                             workspace_navigation_button(target, page)
 
         with st.container(key="workspace_toolbar"):
-            location, settings = st.columns([5, 1], gap="small", vertical_alignment="center")
-            location.markdown(
-                f'<div class="dare-toolbar-context" aria-live="polite">{workspace_icon(page)}'
+            location, settings = st.columns([5, 1], gap="small")
+            location.html(
+                f'<div class="dare-toolbar-context" aria-live="polite">{shell_icon(page)}'
                 f'<span>Workspace / <strong>{_safe_ui_text(TOP_WORKSPACES[page])}</strong></span></div>',
-                unsafe_allow_html=True,
             )
             with settings.popover("Settings", icon=":material/settings:", use_container_width=True):
                 st.markdown("**Appearance**")
