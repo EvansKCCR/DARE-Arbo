@@ -318,9 +318,9 @@ def render_context_bar(items: dict[str, Any]) -> None:
     )
 
 
-def render_workflow_steps(labels: tuple[str, ...] | list[str]) -> list[Any]:
-    """Create directly navigable workflow tabs with consistent numbered labels."""
-    return st.tabs(list(labels))
+def render_workflow_steps(labels: tuple[str, ...] | list[str], icons: tuple[str, ...]) -> list[Any]:
+    """Create readable, icon-labelled tabs without changing how the forms run."""
+    return st.tabs([f":material/{icon}: {label}" for label, icon in zip(labels, icons, strict=True)])
 
 
 def render_section_header(
@@ -571,84 +571,110 @@ def configure_page() -> None:
           padding-bottom: .42rem;
           border-bottom: 1px solid var(--dare-border);
         }
-        .st-key-workspace_top_nav {
+        .st-key-workspace_shell {
           position: sticky;
           top: 3rem;
           z-index: 11;
-          margin-bottom: .4rem;
-          padding: .7rem .85rem;
+        }
+        .st-key-workspace_top_nav {
+          padding: .5rem .62rem;
           background: var(--dare-surface);
           border: 1px solid var(--dare-border);
-          border-radius: 14px;
-          box-shadow: var(--dare-shadow);
+          border-radius: 12px;
+        }
+        .st-key-workspace_toolbar {
+          padding: .38rem .62rem;
+          background: var(--dare-tint-blue);
+          border: 1px solid var(--dare-border);
+          border-radius: 12px;
         }
         .dare-top-brand {
           display: flex;
           align-items: center;
           gap: .6rem;
-          min-height: 40px;
+          min-height: 46px;
           white-space: nowrap;
         }
         .dare-top-brand__mark {
           display: grid;
           place-items: center;
-          width: 34px;
-          height: 34px;
-          border-radius: 11px;
-          background: var(--dare-teal-pale);
-          color: var(--dare-accent-text);
+          width: 38px;
+          height: 38px;
+          flex: 0 0 38px;
+          border-radius: 9px;
+          background: var(--dare-navy-800);
+          color: #FFFFFF;
           font-size: .66rem;
           font-weight: 850;
         }
+        .dare-top-brand__mark svg,
+        .dare-toolbar-context svg,
+        .dare-workspace-icon svg { width: 21px; height: 21px; }
         .dare-top-brand strong {
           color: var(--dare-heading);
           font-size: 1.04rem;
           letter-spacing: -.02em;
         }
-        .st-key-workspace_top_nav [role="radiogroup"] {
-          display: flex;
-          flex-wrap: wrap;
-          align-items: center;
-          gap: .32rem;
-        }
-        .st-key-workspace_top_nav [role="radiogroup"] > label {
-          position: relative;
-          min-height: 42px;
-          padding: .35rem .68rem;
-          border: 1px solid transparent;
-          border-radius: 9px;
-          white-space: nowrap;
-          margin: 0;
-        }
-        .st-key-workspace_top_nav [role="radiogroup"] > label > div:first-of-type:has(+ div):not(:has(input)) {
-          display: none;
-        }
-        .st-key-workspace_top_nav [role="radiogroup"] > label p {
+        .st-key-workspace_top_nav .stButton > button {
+          min-height: 46px;
+          padding: .35rem .55rem;
+          background: transparent;
           color: var(--dare-heading-secondary);
-          font-weight: 650;
+          border: 1px solid transparent;
+          border-radius: 7px;
+          box-shadow: none;
+          font-weight: 750;
+          white-space: nowrap;
+        }
+        .st-key-workspace_top_nav .stButton > button p,
+        .st-key-workspace_toolbar [data-testid="stPopoverButton"] p {
           font-size: .86rem;
         }
-        .st-key-workspace_top_nav [role="radiogroup"] > label:hover {
-          background: var(--dare-surface-alt);
-        }
-        .st-key-workspace_top_nav [role="radiogroup"] > label:has(input:checked) {
-          background: var(--dare-teal-pale);
-          border-color: var(--dare-border);
-          box-shadow: inset 0 -2px 0 var(--dare-accent);
-        }
-        .st-key-workspace_top_nav [role="radiogroup"] > label:has(input:checked) p {
-          color: var(--dare-accent-text);
-          font-weight: 800;
-        }
-        .st-key-workspace_top_nav [role="radiogroup"] > label:has(input:focus-visible) {
-          outline: 2px solid var(--dare-focus);
-          outline-offset: 2px;
-        }
-        .st-key-workspace_top_nav [data-testid="stPopoverButton"] {
-          min-height: 42px;
+        .st-key-workspace_top_nav .stButton > button:hover {
           background: var(--dare-surface-alt);
           color: var(--dare-heading);
           border-color: var(--dare-border);
+          transform: none;
+          box-shadow: none;
+        }
+        .st-key-workspace_top_nav .stButton > button:is([kind="primary"], [data-testid="stBaseButton-primary"]),
+        .st-key-workspace_top_nav .st-key-workspace_more_active [data-testid="stPopoverButton"] {
+          background: var(--dare-tint-blue);
+          color: var(--dare-heading);
+          border-color: var(--dare-border);
+          box-shadow: inset 0 -3px 0 var(--dare-blue-600);
+        }
+        .st-key-workspace_top_nav button:focus-visible,
+        .st-key-workspace_toolbar button:focus-visible {
+          outline: 2px solid var(--dare-focus);
+          outline-offset: 2px;
+        }
+        .st-key-workspace_top_nav [data-testid="stPopoverButton"],
+        .st-key-workspace_toolbar [data-testid="stPopoverButton"] {
+          min-height: 42px;
+          background: var(--dare-surface);
+          color: var(--dare-heading);
+          border-color: var(--dare-border);
+        }
+        .dare-toolbar-context {
+          display: flex;
+          align-items: center;
+          gap: .55rem;
+          min-height: 40px;
+          padding-inline: .28rem;
+          color: var(--dare-muted);
+          font-size: .86rem;
+        }
+        .dare-toolbar-context strong { color: var(--dare-heading); }
+        .dare-toolbar-context svg { color: var(--dare-accent-text); flex-shrink: 0; }
+        .dare-workspace-icon {
+          display: inline-grid;
+          place-items: center;
+          width: 38px;
+          height: 38px;
+          border-radius: 10px;
+          background: var(--dare-tint-blue);
+          color: var(--dare-heading-secondary);
         }
         .dare-dashboard-hero {
           display: flex;
@@ -667,7 +693,7 @@ def configure_page() -> None:
           display: flex;
           flex-direction: column;
           gap: .55rem;
-          min-height: 196px;
+          min-height: 226px;
           padding: 1.12rem;
           background: var(--dare-surface);
           border: 1px solid var(--dare-border);
@@ -1093,64 +1119,49 @@ def configure_page() -> None:
           background: var(--dare-teal-pale);
           border-color: var(--dare-accent);
         }
-        [data-baseweb="tab-list"] {
+        [data-testid="stTabs"] [role="tablist"] {
+          display: flex;
+          flex-wrap: wrap;
           gap: .3rem;
-          overflow-x: auto;
-          scrollbar-width: thin;
-          background: var(--dare-tab-track);
-          padding: .32rem;
-          border-radius: 11px;
-        }
-        [data-baseweb="tab"] {
-          flex: 0 0 auto;
-          min-height: 42px;
-          border-radius: 8px;
-          padding: .5rem .8rem;
-          color: var(--dare-muted);
-        }
-        [data-baseweb="tab"][aria-selected="true"] {
+          overflow: visible;
           background: var(--dare-surface);
-          color: var(--dare-accent-text);
-          box-shadow: inset 0 -3px 0 var(--dare-accent), 0 2px 8px rgba(7, 28, 53, .08);
+          padding: .38rem;
+          border: 1px solid var(--dare-border);
+          border-radius: 10px;
         }
+        [data-testid="stTabs"] [role="tablist"] > [role="tab"] {
+          flex: 0 0 auto;
+          min-height: 44px;
+          max-width: 100%;
+          padding: .48rem .72rem;
+          border: 1px solid transparent;
+          border-radius: 7px;
+          color: var(--dare-heading-secondary);
+          line-height: 1.25;
+          white-space: normal;
+          font-weight: 700;
+          text-align: left;
+        }
+        [data-testid="stTabs"] [role="tablist"] > [role="tab"]:hover {
+          color: var(--dare-heading);
+          background: var(--dare-surface-alt);
+          border-color: var(--dare-border);
+        }
+        [data-testid="stTabs"] [role="tablist"] > [role="tab"][aria-selected="true"] {
+          background: var(--dare-tint-blue);
+          color: var(--dare-heading);
+          border-color: var(--dare-border);
+          box-shadow: inset 0 -3px 0 var(--dare-blue-600);
+        }
+        [data-testid="stTabs"] [role="tablist"] > [role="tab"]:focus-visible {
+          outline: 2px solid var(--dare-focus);
+          outline-offset: 2px;
+        }
+        [data-testid="stTabs"] :is([data-baseweb="tab-highlight"], [data-baseweb="tab-border"]) { display: none; }
         [data-testid="stMainBlockContainer"] :is(button, [role="tab"]) p {
           color: inherit;
           font-weight: inherit;
         }
-        .st-key-assessor_workflow [role="tablist"] {
-          display: flex;
-          flex-wrap: wrap;
-          gap: .5rem;
-          padding: .5rem;
-          overflow: visible;
-          border: 1px solid var(--dare-border);
-        }
-        .st-key-assessor_workflow [role="tablist"] > [role="tab"] {
-          flex: 1 1 10rem;
-          min-height: 48px;
-          white-space: normal;
-          justify-content: center;
-          font-size: .95rem;
-          font-weight: 750;
-          background: var(--dare-surface);
-          color: var(--dare-heading);
-          border: 1px solid var(--dare-border-strong);
-        }
-        .st-key-assessor_workflow [role="tablist"] > [role="tab"]:hover {
-          background: var(--dare-teal-pale);
-          border-color: var(--dare-accent);
-        }
-        .st-key-assessor_workflow [role="tablist"] > [role="tab"][aria-selected="true"] {
-          background: var(--dare-teal-800);
-          border-color: var(--dare-accent);
-          color: #FFFFFF;
-          box-shadow: inset 0 -3px 0 var(--dare-accent);
-        }
-        .st-key-assessor_workflow [role="tablist"] > [role="tab"]:focus-visible {
-          outline: 3px solid var(--dare-blue-600);
-          outline-offset: 2px;
-        }
-        .st-key-assessor_workflow :is([data-baseweb="tab-highlight"], [data-baseweb="tab-border"]) { display: none; }
         .st-key-assessor_workspace_nav button,
         .st-key-appraiser_workspace_nav button { min-height: 46px; }
         [role="tabpanel"] {
@@ -1228,13 +1239,32 @@ def configure_page() -> None:
           .dare-context__item:nth-child(3) { border-right: 0; }
           .dare-context__item:nth-child(n+4) { border-top: 1px solid var(--dare-border); }
           .dare-summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-          .dare-top-brand__mark { display: none; }
+          .st-key-workspace_top_nav [data-testid="stHorizontalBlock"] {
+            flex-wrap: wrap;
+            gap: .3rem;
+          }
+          .st-key-workspace_top_nav [data-testid="stHorizontalBlock"] > [data-testid="stColumn"] {
+            min-width: 0 !important;
+            flex: 1 1 7.25rem !important;
+          }
+          .st-key-workspace_top_nav [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:first-child,
+          .st-key-workspace_top_nav [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:last-child {
+            flex-basis: 9.25rem !important;
+          }
         }
         @media (max-width: 700px) {
           html { font-size: 15px; }
           [data-testid="stMainBlockContainer"] { padding: .8rem .75rem 2rem; }
-          .st-key-workspace_top_nav { position: static; padding: .6rem .7rem; }
-          .st-key-workspace_top_nav [role="radiogroup"] > label { padding-inline: .5rem; }
+          .st-key-workspace_shell { position: static; }
+          .st-key-workspace_top_nav { padding: .5rem .65rem; }
+          .st-key-workspace_toolbar [data-testid="stHorizontalBlock"] {
+            flex-wrap: wrap;
+            gap: .3rem;
+          }
+          .st-key-workspace_toolbar [data-testid="stHorizontalBlock"] > [data-testid="stColumn"] {
+            min-width: 0 !important;
+            flex: 1 1 9rem !important;
+          }
           .dare-dashboard-card { min-height: 0; }
           .dare-dashboard-hero { flex-wrap: wrap; }
           .dare-hero { padding: 0; border-radius: 12px; }
@@ -1299,7 +1329,7 @@ def configure_page() -> None:
             --dare-surface: #FFFFFF;
             --dare-surface-alt: #F6F9FB;
           }
-          .st-key-workspace_top_nav, [data-testid="stHeader"] { display: none !important; }
+          .st-key-workspace_shell, [data-testid="stHeader"] { display: none !important; }
           .stApp, [data-testid="stMainBlockContainer"] {
             background: #FFFFFF !important;
             box-shadow: none !important;
@@ -1499,39 +1529,87 @@ TOP_WORKSPACES = {
     "About & deployment": "About",
 }
 
+WORKSPACE_NAV = {
+    "Dashboard": ("dashboard", "space_dashboard"),
+    "Assessor": ("assessor", "fact_check"),
+    "Appraiser": ("appraiser", "table_chart"),
+    "DARE-Arbo Designer": ("designer", "schema"),
+    "Framework": ("framework", "menu_book"),
+    "About & deployment": ("about", "info"),
+}
+WORKSPACE_ICON_PATHS = {
+    "Dashboard": "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
+    "Assessor": "M6 3h12a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z M8 12l2.5 2.5L16 9 M8 17h8",
+    "Appraiser": "M3 5h18v14H3z M3 10h18 M9 10v9 M15 10v9",
+    "DARE-Arbo Designer": "M9 3h6v5H9z M3 16h6v5H3z M15 16h6v5h-6z M12 8v4 M6 16v-4h12v4",
+    "Framework": "M12 6c-3-2-6-2-9-1v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1zm0 0v14",
+    "About & deployment": "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z M12 11v5 M12 8h.01",
+}
+
+def workspace_icon(page: str) -> str:
+    return (
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" '
+        'stroke-linecap="round" stroke-linejoin="round" focusable="false" aria-hidden="true">'
+        f'<path d="{WORKSPACE_ICON_PATHS[page]}"/></svg>'
+    )
+
+
+def workspace_navigation_button(target: str, active: str) -> None:
+    key, icon = WORKSPACE_NAV[target]
+    st.button(
+        TOP_WORKSPACES[target], icon=f":material/{icon}:",
+        key=f"top_workspace_{key}", type="primary" if active == target else "secondary",
+        use_container_width=True, on_click=navigate_to_workspace, args=(target,),
+        help="Current workspace" if active == target else f"Open {TOP_WORKSPACES[target]}",
+    )
+
 
 def top_navigation() -> str:
-    with st.container(key="workspace_top_nav"):
-        brand, navigation, appearance = st.columns([1.15, 5.4, 1.3], gap="small", vertical_alignment="center")
-        brand.markdown(
-            '<div class="dare-top-brand"><span class="dare-top-brand__mark" aria-hidden="true">DA</span>'
-            '<strong>DARE-Arbo</strong></div>',
-            unsafe_allow_html=True,
-        )
-        page = navigation.radio(
-            "Workspace navigation",
-            list(TOP_WORKSPACES),
-            format_func=TOP_WORKSPACES.__getitem__,
-            horizontal=True,
-            label_visibility="collapsed",
-            key="workspace_page",
-        )
-        with appearance.popover("Appearance", use_container_width=True):
-            st.markdown("**Theme & background**")
-            st.caption(
-                "The workspace follows your theme. To choose Light, Dark, or the system theme, "
-                "open the app menu (⋮) → Settings."
+    page = st.session_state["workspace_page"]
+    primary = tuple(TOP_WORKSPACES)[:4]
+    secondary = tuple(TOP_WORKSPACES)[4:]
+    with st.container(key="workspace_shell"):
+        with st.container(key="workspace_top_nav"):
+            brand, *tabs, more = st.columns(
+                [1.7, 1.12, 1, 1, 1, 1.65], gap="small", vertical_alignment="center",
             )
-            custom_background = st.checkbox(
-                "Use a custom workspace background", key="use_custom_workspace_background",
+            brand.markdown(
+                '<div class="dare-top-brand"><span class="dare-top-brand__mark">'
+                f'{workspace_icon("Dashboard")}</span><strong>DARE-Arbo</strong></div>',
+                unsafe_allow_html=True,
             )
-            st.color_picker(
-                "Workspace page color",
-                key="page_background_color",
-                disabled=not custom_background,
-                help="Changes only the workspace background, not the download palette.",
+            for column, target in zip(tabs, primary):
+                with column:
+                    workspace_navigation_button(target, page)
+            with more:
+                with st.container(key="workspace_more_active" if page in secondary else "workspace_more"):
+                    with st.popover("More workspaces", icon=":material/apps:", use_container_width=True):
+                        for target in secondary:
+                            workspace_navigation_button(target, page)
+
+        with st.container(key="workspace_toolbar"):
+            location, settings = st.columns([5, 1], gap="small", vertical_alignment="center")
+            location.markdown(
+                f'<div class="dare-toolbar-context" aria-live="polite">{workspace_icon(page)}'
+                f'<span>Workspace / <strong>{_safe_ui_text(TOP_WORKSPACES[page])}</strong></span></div>',
+                unsafe_allow_html=True,
             )
-            st.button("Reset workspace color", key="reset_page_background", on_click=reset_page_background)
+            with settings.popover("Settings", icon=":material/settings:", use_container_width=True):
+                st.markdown("**Appearance**")
+                st.caption(
+                    "The workspace follows your theme. To choose Light, Dark, or the system theme, "
+                    "open the app menu (⋮) → Settings."
+                )
+                custom_background = st.checkbox(
+                    "Use a custom workspace background", key="use_custom_workspace_background",
+                )
+                st.color_picker(
+                    "Workspace page color",
+                    key="page_background_color",
+                    disabled=not custom_background,
+                    help="Changes only the workspace background, not the download palette.",
+                )
+                st.button("Reset workspace color", key="reset_page_background", on_click=reset_page_background)
     return page
 
 
@@ -1590,6 +1668,7 @@ def dashboard_page() -> None:
             st.markdown(
                 f"""
                 <article class="dare-dashboard-card">
+                  <span class="dare-workspace-icon">{workspace_icon(page)}</span>
                   <span class="dare-kicker">{_safe_ui_text(step)}</span>
                   <h3>{_safe_ui_text(TOP_WORKSPACES[page])}</h3>
                   <p>{_safe_ui_text(description)}</p>
@@ -1600,6 +1679,7 @@ def dashboard_page() -> None:
             )
             st.button(
                 button_label,
+                icon=f":material/{WORKSPACE_NAV[page][1]}:",
                 key=f"dashboard_open_{page}",
                 type="primary" if page == "Assessor" else "secondary",
                 use_container_width=True,
@@ -2613,7 +2693,7 @@ def assessment_form(pathway: str, endpoint_key: str) -> tuple[dict[str, Any], di
             **Q5 — completeness:** calculate Total tested / Total recruited and, when staged testing applies, actual completed / planned. The lower applicable percentage scores 0 if <70%, 1 if 70% to <80%, and 2 if ≥80%.
             """
         )
-    tabs = st.tabs(DOMAINS)
+    tabs = render_workflow_steps(DOMAINS, ("groups", "diversity_3", "science", "description"))
     for tab, domain in zip(tabs, DOMAINS):
         with tab:
             for criterion in CRITERIA:
@@ -3036,7 +3116,8 @@ def assessor_page() -> None:
                     "2 · Study & evidence",
                     "3 · Domain appraisal",
                     "4 · Review & export",
-                )
+                ),
+                ("flag", "description", "fact_check", "download"),
             )
     with endpoint_tab:
         endpoint_key, pathway, verification_design, synthesis_path_key = endpoint_controls()
@@ -4162,8 +4243,9 @@ def batch_pdf_intake() -> None:
                     f"Candidates: {conflict.get('candidates')}"
                 )
 
-        population_tab, assay_tab, counts_tab, evidence_tab, override_tab = st.tabs(
-            ("Population", "Assay pathway", "Counts", "Q1–Q10 evidence", "Confirm or edit")
+        population_tab, assay_tab, counts_tab, evidence_tab, override_tab = render_workflow_steps(
+            ("Population", "Assay pathway", "Counts", "Q1–Q10 evidence", "Confirm or edit"),
+            ("groups", "science", "table_chart", "description", "edit_note"),
         )
         with population_tab:
             for field_id in ("target_population", "sampling_frame", "site_selection", "participant_selection", "laboratory_subsampling"):
@@ -4542,7 +4624,8 @@ def appraiser_page() -> None:
         }
     )
     intake_tab, batch_tab, results_tab = render_workflow_steps(
-        ("1 · Import & registry", "2 · Rapid batch entry", "3 · Results & exports")
+        ("1 · Import & registry", "2 · Rapid batch entry", "3 · Results & exports"),
+        ("upload_file", "table_chart", "analytics"),
     )
 
     with intake_tab:
@@ -4953,8 +5036,9 @@ def study_designer_page() -> None:
         "Balance the three planning pillars",
         "Complete the population, assay, and reporting commitments required for a reproducible design.",
     )
-    design_tab, assay_tab, reporting_tab = st.tabs(
-        ("Study design", "Assay design", "Standard reporting")
+    design_tab, assay_tab, reporting_tab = render_workflow_steps(
+        ("Study design", "Assay design", "Standard reporting"),
+        ("schema", "science", "description"),
     )
     with design_tab:
         sampling_frame_category = st.selectbox(

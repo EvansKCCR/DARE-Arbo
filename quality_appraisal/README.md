@@ -35,7 +35,7 @@ Conversation records are stored only in the current Streamlit session and keyed 
 
 ## Expert scientific workspace interface
 
-The Streamlit interface opens on a dashboard and uses a responsive top navigation bar. The rule engine and export schemas are unchanged:
+The Streamlit interface opens on a dashboard and uses a responsive top navigation bar. Icon-labelled workspace tabs highlight the current page, and **More workspaces** opens Framework and About. The rule engine and export schemas are unchanged:
 
 - **Dashboard:** entry cards for Assessor, Appraiser, and Designer, with in-session draft and registry indicators plus links to Framework and support.
 - **Assess:** Assessor and Appraiser are adjacent navigation destinations. Assessor uses directly navigable Endpoint, Study & evidence, Domain appraisal, and Review & export stages. Appraiser uses Import & registry, Rapid batch entry, and Results & exports stages.
@@ -84,7 +84,7 @@ python -m unittest discover -s tests -v
 
 The Assessor keeps the current draft in the open Streamlit session when you switch workspaces. Use **Open Appraiser** and **Back to Assessor** to move between the pages. **Refresh / start new assessment** (or **Reset assessment** in Review & export) clears only the current Assessor draft, including its retained PDF. If the current version has not been saved to Appraiser or exported as CSV/JSON, the app offers save, download, keep editing, or explicitly discard. A PNG is an overview, not a full backup. Saved Appraiser records and the batch grid are not cleared. Use an export for durable storage outside the active session.
 
-The app follows the user’s native Streamlit theme (System, Light, or Dark, under the app menu → Settings). The top bar’s **Appearance** menu, available in every workspace, offers an optional custom workspace background. Presentation colors for downloaded overviews are separate.
+The app follows the user’s native Streamlit theme (System, Light, or Dark, under the app menu → Settings). The workspace toolbar’s **Settings** menu, available in every workspace, offers an optional custom workspace background under Appearance. Presentation colors for downloaded overviews are separate.
 
 Uploaded PDFs are processed in memory and are not persisted by the app. Text-based PDFs work directly. Image-only/scanned articles require OCR before upload. Evidence suggestions use explicit, local rules and page-aware text matches; they are drafts that reviewers must verify against the article, tables, supplements, and stated target population.
 
