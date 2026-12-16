@@ -2412,7 +2412,16 @@ def document_intake(
                     st.rerun()
             if st.session_state.get("pdf_hash") == file_hash and st.session_state.get("pdf_result"):
                 extracted = st.session_state["pdf_result"]
-                st.info(f"Evidence ready: {extracted['page_count']} pages · {extracted['character_count']:,} extracted characters")
+                model = st.session_state.get("assessor_pdf_model") or {}
+                tables = sum(source.get("table_count", 0) for source in model.get("sources", []))
+                st.info(
+                    f"Evidence ready: {extracted['page_count']} pages · "
+                    f"{extracted['character_count']:,} extracted characters · {tables} layout tables detected"
+                )
+                if model.get("warnings"):
+                    with st.expander("PDF extraction limitations"):
+                        for warning in model["warnings"]:
+                            st.write(warning)
                 identifier = extracted.get("bibliographic_identifier") or {}
                 if identifier.get("value"):
                     st.caption(
@@ -3615,8 +3624,9 @@ def _evidence_location_text(item: dict[str, Any]) -> str:
     return " · ".join(
         value for value in (
             str(location.get("document") or ""),
-            str(location.get("section") or ""),
+            str(location.get("table_or_figure") or location.get("section") or ""),
             f"p. {location.get('page')}" if location.get("page") else "",
+            f"data row {location.get('table_row')}" if location.get("table_row") else "",
         ) if value
     )
 
@@ -3892,7 +3902,11 @@ def render_paper_assistant(
                 rows = summary.get("rows", [])
                 if rows:
                     st.dataframe(
-                        pd.DataFrame(rows)[["section", "field", "value"]],
+                        pd.DataFrame([
+                            {**{key: row.get(key, "") for key in ("section", "field", "value")},
+                             "Source": _evidence_location_text({"location": row["source"]}) if row.get("source") else ""}
+                            for row in rows
+                        ]),
                         use_container_width=True,
                         hide_index=True,
                     )
@@ -3904,14 +3918,9 @@ def render_paper_assistant(
                 summary_citations = summary.get("citations", [])
                 if summary_citations:
                     st.markdown("**Sources**")
-                    for source_index, citation in enumerate(summary_citations[:8]):
-                        location = " · ".join(
-                            value for value in (
-                                citation.get("document", ""),
-                                citation.get("section", ""),
-                                f"p. {citation.get('page')}" if citation.get("page") else "",
-                            ) if value
-                        )
+                    ordered = sorted(summary_citations, key=lambda item: not bool(item.get("table_row")))
+                    for source_index, citation in enumerate(ordered[:8]):
+                        location = _evidence_location_text({"location": citation})
                         if st.button(
                             f"View {location}",
                             key=f"{widget_prefix}_summary_source_{turn_index}_{source_index}",
@@ -3919,6 +3928,9 @@ def render_paper_assistant(
                             st.session_state["paper_assistant_source_view"][source_view_key] = {
                                 "document": citation.get("document"),
                                 "page": citation.get("page"),
+                                "table_or_figure": citation.get("table_or_figure"),
+                                "table_row": citation.get("table_row"),
+                                "excerpt": citation.get("excerpt"),
                             }
             else:
                 response = turn.get("response", {})
@@ -3928,13 +3940,7 @@ def render_paper_assistant(
                 if evidence:
                     st.markdown("**Evidence from the uploaded paper**")
                     for source_index, citation in enumerate(evidence):
-                        location = " · ".join(
-                            value for value in (
-                                citation.get("document", ""),
-                                citation.get("section", ""),
-                                f"p. {citation.get('page')}" if citation.get("page") else "",
-                            ) if value
-                        )
+                        location = _evidence_location_text({"location": citation})
                         st.caption(location)
                         st.code(str(citation.get("excerpt", "")), language=None, wrap_lines=True)
                         if st.button(
@@ -3944,6 +3950,9 @@ def render_paper_assistant(
                             st.session_state["paper_assistant_source_view"][source_view_key] = {
                                 "document": citation.get("document"),
                                 "page": citation.get("page"),
+                                "table_or_figure": citation.get("table_or_figure"),
+                                "table_row": citation.get("table_row"),
+                                "excerpt": citation.get("excerpt"),
                             }
                 if response.get("relevance"):
                     st.markdown("**DARE-Arbo relevance**")
@@ -3979,8 +3988,14 @@ def render_paper_assistant(
                 f"#### Source page preview · {source_view.get('document')} · p. {source_view.get('page')}"
             )
             if source_chunks:
+                if source_view.get("table_row"):
+                    source_chunks.sort(key=lambda chunk: (
+                        chunk.get("table_or_figure") != source_view.get("table_or_figure")
+                        or chunk.get("table_row") != source_view["table_row"],
+                        not str(chunk.get("text") or "").startswith(str(source_view.get("excerpt") or "")),
+                    ))
                 for chunk in source_chunks:
-                    st.caption(chunk.get("section", "Unclassified section"))
+                    st.caption(_evidence_location_text({"location": chunk}))
                     st.code(str(chunk.get("text", "")), language=None, wrap_lines=True)
             else:
                 st.info("The selected source page has no extractable text chunks.")
@@ -4045,7 +4060,7 @@ def batch_pdf_intake() -> None:
         if not model:
             st.info("Upload a main article to start a traceable extraction review. Manual batch entry remains available below.")
             return
-        if upload_identity != [(source.get("name"), source.get("sha256")) for source in model.get("sources", [])]:
+        if upload_identity != [(source.get("original_name", source.get("name")), source.get("sha256")) for source in model.get("sources", [])]:
             st.info("Read the current PDF bundle to review its evidence.")
             return
 
@@ -4053,7 +4068,7 @@ def batch_pdf_intake() -> None:
             st.warning(warning)
         sources = model.get("sources", [])
         source_summary = " · ".join(
-            f"{source.get('name')} ({source.get('page_count', 0)} pages)"
+            f"{source.get('name')} ({source.get('page_count', 0)} pages, {source.get('table_count', 0)} layout tables)"
             for source in sources
         )
         st.success(f"Document model ready · {source_summary}")

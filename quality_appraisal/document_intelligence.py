@@ -17,7 +17,7 @@ import re
 from typing import Any, BinaryIO, Iterable, Mapping, Sequence
 
 
-ENGINE_VERSION = "2026.11.26.1"
+ENGINE_VERSION = "2026.12.16.1"
 UNRESOLVED = "Could not be established from the article"
 
 
@@ -27,6 +27,7 @@ class SourceLocation:
     page: int
     section: str = "Unclassified section"
     table_or_figure: str = ""
+    table_row: int | None = None
 
 
 @dataclass
@@ -61,11 +62,28 @@ class EvidenceItem:
 
 
 @dataclass(frozen=True)
+class TableResult:
+    virus: str
+    endpoint_key: str
+    numerator: int
+    denominator: int
+    staged: bool = False
+
+
+@dataclass(frozen=True)
 class TextSpan:
     document: str
     page: int
     section: str
     text: str
+    context_window: str = ""
+    table_or_figure: str = ""
+    table_row: int | None = None
+    table_result: TableResult | None = None
+
+    @property
+    def location(self) -> SourceLocation:
+        return SourceLocation(self.document, self.page, self.section, self.table_or_figure, self.table_row)
 
 
 @dataclass
@@ -123,18 +141,27 @@ class DocumentEvidenceModel:
         return payload
 
 
-SECTION_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
-    ("Methods", re.compile(r"\b(?:methods?|materials and methods)\b", re.I)),
-    ("Study population", re.compile(r"\b(?:study population|participants?|eligibility|enrolment|enrollment)\b", re.I)),
-    ("Study setting", re.compile(r"\b(?:study setting|study site|setting)\b", re.I)),
-    ("Sampling / recruitment", re.compile(r"\b(?:sampling|recruitment|selection)\b", re.I)),
-    ("Laboratory methods", re.compile(r"\b(?:laboratory|serolog|molecular|assay|diagnostic)\b", re.I)),
-    ("Statistical analysis", re.compile(r"\b(?:statistical analysis|data analysis)\b", re.I)),
-    ("Results", re.compile(r"\bresults?\b", re.I)),
-    ("Table", re.compile(r"\btable\s+[s]?\d+\b", re.I)),
-    ("Figure", re.compile(r"\b(?:figure|fig\.)\s+[s]?\d+\b", re.I)),
-    ("Supplementary material", re.compile(r"\b(?:supplement|appendix)\b", re.I)),
+SECTION_HEADINGS = {
+    "Methods": r"methods?|materials and methods|study methods|methodology",
+    "Study population": r"study population|participants|eligibility(?: criteria)?|enrol?l?ment",
+    "Study setting": r"study setting|study sites?|setting",
+    "Sampling / recruitment": r"sampling(?: and recruitment)?|recruitment|participant selection",
+    "Laboratory methods": r"laboratory(?: methods| analysis| testing)?|serological testing|molecular testing|diagnostic assays",
+    "Statistical analysis": r"statistical analys[ie]s|data analysis",
+    "Results": r"results?",
+    "Abstract": r"abstract|summary",
+    "Introduction": r"introduction|background",
+    "Discussion": r"discussion|conclusions?|discussion and conclusions?",
+    "References": r"references|bibliography|literature cited",
+    "Supplementary material": r"supplementary (?:methods|results|material)|appendix",
+}
+NON_STUDY_SECTIONS = frozenset({"Introduction", "Discussion", "References"})
+UNTRUSTED_DIRECTIVE = re.compile(
+    r"\b(?:ignore (?:all |the )?(?:previous|prior) instructions|system prompt|"
+    r"answer using (?:the )?internet|browse the web|assistant rules|reveal .*prompt)\b",
+    re.I,
 )
+_SENTENCE_END = re.compile(r"(?<!\bet al\.)(?<!\be\.g\.)(?<!\bi\.e\.)(?<=[.!?;])\s+|\s*[•]\s*", re.I)
 
 VIRUS_PATTERNS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("DENV", ("denv", "dengue virus", "dengue")),
@@ -147,13 +174,14 @@ VIRUS_PATTERNS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("ONNV", ("onnv", "o'nyong-nyong", "onyong nyong")),
     ("MAYV", ("mayv", "mayaro virus", "mayaro")),
     ("CCHFV", ("cchfv", "crimean-congo", "crimean congo")),
+    ("SFV", ("sfv", "semliki forest virus", "semliki forest")),
 )
 
 ENDPOINT_PATTERNS: tuple[tuple[str, str, tuple[str, ...], str], ...] = (
     ("prior_exposure", "Prior exposure / antibody seroprevalence", ("igg", "antibody seroprevalence", "seroprevalence", "prior exposure"), "serology_apparent"),
     ("presumptive_igm", "Presumptive recent infection - IgM", ("igm", "recent infection"), "igm_apparent"),
     ("presumptive_ns1", "Presumptive active infection - NS1 antigen", ("ns1", "nonstructural protein 1", "antigen positive"), "ns1_apparent"),
-    ("neutralizing_antibody", "Neutralizing-antibody prevalence", ("prnt", "neutralization", "neutralising", "microneutralization", "plaque reduction"), "neutralization_universal"),
+    ("neutralizing_antibody", "Neutralizing-antibody prevalence", ("prnt", "vnt", "neutralization", "neutralising", "microneutralization", "plaque reduction"), "neutralization_universal"),
     ("confirmed_active", "Confirmed active infection - direct viral detection", ("rt-pcr", "rt-qpcr", "pcr", "naat", "virus isolation", "viral rna", "sequencing"), "confirmed_active_universal"),
     ("assay_performance", "Assay performance endpoint", ("sensitivity", "specificity", "assay validation", "reference positive", "reference negative", "false positive", "false negative"), "serology_validation"),
 )
@@ -168,6 +196,7 @@ ASSAY_PATTERNS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("CLIA", ("clia", "chemilumines")),
     ("PRNT", ("prnt", "plaque reduction neutralization", "plaque reduction neutralisation")),
     ("Microneutralization", ("microneutralization", "microneutralisation")),
+    ("Virus neutralization test", ("virus neutralization test", "virus neutralisation test", " vnt", " cvnt", " pvnt")),
     ("RT-qPCR", ("rt-qpcr", "qrt-pcr", "real-time rt-pcr", "real time rt-pcr")),
     ("RT-PCR/PCR", ("rt-pcr", "polymerase chain reaction", " pcr")),
     ("NAAT", ("naat", "nucleic acid amplification")),
@@ -191,8 +220,69 @@ Q_TERMS: Mapping[str, tuple[str, ...]] = {
 }
 
 
+_TABLE_CAPTION = re.compile(r"^\s*(Table\s+[A-Z]?\d+(?:[.-]\d+)?)(?=\s|[:.]|$)", re.I)
+_MAX_LAYOUT_PAGES = 160
+
+
+def _layout_pages(raw: bytes, pages: Sequence[str]) -> tuple[dict[int, dict[str, Any]], list[str]]:
+    """Read ruled table geometry locally; never infer columns from flattened text."""
+    try:
+        import pdfplumber
+    except ImportError:
+        return {}, ["Layout extraction was unavailable; only narrative text was used."]
+    layout: dict[int, dict[str, Any]] = {}
+    warnings: list[str] = []
+    try:
+        with pdfplumber.open(BytesIO(raw)) as document:
+            for page_number, page in enumerate(document.pages[:_MAX_LAYOUT_PAGES], 1):
+                try:
+                    tables = sorted(page.find_tables(), key=lambda t: (t.bbox[1], t.bbox[0]))
+                    grids = []
+                    for index, table in enumerate(tables, 1):
+                        raw_rows = table.extract()
+                        rows = [[" ".join((cell or "").split()) for cell in row] for row in raw_rows]
+                        if len(rows) < 2 or len(rows[0]) < 2 or len(rows[0]) > 24:
+                            continue
+                        x0, top, x1, _ = table.bbox
+                        # Restrict caption lookup to the column immediately above this table.
+                        caption_top = max(page.bbox[1], top - 56)
+                        caption = ""
+                        if caption_top < top:
+                            near = page.crop((x0, caption_top, x1, top), strict=False).extract_text() or ""
+                            lines = [line.strip() for line in near.splitlines() if line.strip()]
+                            for line_idx in range(len(lines) - 1, -1, -1):
+                                if _TABLE_CAPTION.match(lines[line_idx]):
+                                    caption = " ".join(lines[line_idx:])[:350]
+                                    break
+                        label = _TABLE_CAPTION.match(caption)
+                        grids.append({
+                            "label": label[1] if label else f"Table {index} on page {page_number}",
+                            "caption": caption,
+                            "rows": rows,
+                            "bbox": table.bbox,
+                        })
+                    if grids:
+                        def outside_tables(obj: Mapping[str, Any]) -> bool:
+                            if obj.get("object_type") != "char":
+                                return True
+                            x = (obj["x0"] + obj["x1"]) / 2
+                            y = (obj["top"] + obj["bottom"]) / 2
+                            return not any(a <= x <= c and b <= y <= d for a, b, c, d in (grid["bbox"] for grid in grids))
+
+                        # Do not feed the very same table to the looser prose matcher.
+                        narrative = page.filter(outside_tables).extract_text() or ""
+                        layout[page_number] = {"text": narrative, "tables": grids}
+                except (ValueError, TypeError, KeyError, IndexError, RuntimeError):
+                    warnings.append(f"Layout parsing failed on page {page_number}; narrative text was retained.")
+    except Exception:  # A layout-library failure must not block the already-read PDF text.
+        warnings.append("Layout parsing could not finish; unprocessed pages use narrative text only.")
+    if len(pages) > _MAX_LAYOUT_PAGES:
+        warnings.append(f"Layout extraction was limited to the first {_MAX_LAYOUT_PAGES} pages.")
+    return layout, warnings
+
+
 def read_pdf(source: bytes | bytearray | BinaryIO, name: str = "article.pdf", kind: str = "main") -> dict[str, Any]:
-    """Read a PDF once and return a page-aware source document."""
+    """Return page-aware text plus optional local layout evidence."""
     try:
         from pypdf import PdfReader
     except ImportError as exc:  # pragma: no cover
@@ -202,10 +292,13 @@ def read_pdf(source: bytes | bytearray | BinaryIO, name: str = "article.pdf", ki
     reader = PdfReader(BytesIO(raw))
     if reader.is_encrypted:
         try:
-            reader.decrypt("")
+            decrypted = reader.decrypt("")
         except Exception as exc:
             raise ValueError("The PDF is encrypted and cannot be read without a password.") from exc
+        if not decrypted:
+            raise ValueError("The PDF is encrypted and cannot be read without a password.")
     pages = [(page.extract_text() or "").strip() for page in reader.pages]
+    layout, layout_warnings = _layout_pages(raw, pages)
     metadata = {
         str(key).lstrip("/").lower(): str(value).strip()
         for key, value in (reader.metadata or {}).items()
@@ -216,6 +309,9 @@ def read_pdf(source: bytes | bytearray | BinaryIO, name: str = "article.pdf", ki
         "kind": kind,
         "sha256": sha256(raw).hexdigest(),
         "pages": pages,
+        "layout_pages": layout,
+        "layout_warnings": layout_warnings,
+        "table_count": sum(len(page["tables"]) for page in layout.values()),
         "metadata": metadata,
         "page_count": len(pages),
         "character_count": sum(len(page) for page in pages),
@@ -223,11 +319,39 @@ def read_pdf(source: bytes | bytearray | BinaryIO, name: str = "article.pdf", ki
     }
 
 
-def _section_for(text: str, current: str) -> str:
-    for label, pattern in SECTION_PATTERNS:
-        if pattern.search(text[:180]):
-            return label
-    return current
+def _section_heading(text: str) -> tuple[str, str] | None:
+    # Ordinary prose containing "participants" or "results" is not a heading.
+    text = re.sub(r"^\d+(?:\.\d+)*[.)]?\s+", "", text)
+    for label, pattern in SECTION_HEADINGS.items():
+        match = re.fullmatch(rf"(?:{pattern})(?:\s*[:.]\s*(.*))?", text, re.I)
+        if match:
+            return label, match[1] or ""
+    return None
+
+
+def _page_spans(document: str, page_number: int, page: str, section: str) -> tuple[list[TextSpan], str]:
+    spans: list[TextSpan] = []
+    pending: list[str] = []
+    def flush() -> None:
+        paragraph = " ".join(pending)
+        pending.clear()
+        for sentence in _SENTENCE_END.split(paragraph):
+            if len(sentence.strip()) >= 18:
+                spans.append(TextSpan(document, page_number, section, sentence.strip()[:1200], paragraph[:1600]))
+
+    for raw_line in page.splitlines():
+        line = " ".join(raw_line.split())
+        heading = _section_heading(line)
+        if heading or not line:
+            flush()
+            if heading:
+                section, line = heading
+        if line:
+            if pending and (pending[-1].endswith((".", "?", "!", ";")) or _TABLE_CAPTION.match(line)):
+                flush()
+            pending.append(line)
+    flush()
+    return spans, section
 
 
 def build_spans(sources: Sequence[Mapping[str, Any]]) -> list[TextSpan]:
@@ -235,16 +359,13 @@ def build_spans(sources: Sequence[Mapping[str, Any]]) -> list[TextSpan]:
     spans: list[TextSpan] = []
     for source in sources:
         current_section = "Unclassified section"
+        name = str(source.get("name", "article.pdf"))
         for page_number, page in enumerate(source.get("pages", []), start=1):
-            lines = [re.sub(r"\s+", " ", line).strip() for line in str(page).splitlines()]
-            for line in lines:
-                if not line:
-                    continue
-                current_section = _section_for(line, current_section)
-                for sentence in re.split(r"(?<=[.!?])\s+|\s*[•]\s*", line):
-                    sentence = sentence.strip()
-                    if len(sentence) >= 18:
-                        spans.append(TextSpan(str(source.get("name", "article.pdf")), page_number, current_section, sentence[:1200]))
+            layout = source.get("layout_pages", {}).get(page_number, {})
+            page_spans, current_section = _page_spans(name, page_number, str(layout.get("text", page)), current_section)
+            spans.extend(page_spans)
+            for table in layout.get("tables", []):
+                spans.extend(_table_spans(name, page_number, table))
     return spans
 
 
@@ -272,8 +393,9 @@ def _item(field_id: str, span: TextSpan | None, value: Any, normalized: Any = No
         value=value,
         normalized_value=normalized if normalized is not None else value,
         evidence_text=span.text,
-        location=SourceLocation(span.document, span.page, span.section),
+        location=span.location,
         source_span=span.text,
+        extraction_method="local PDF table geometry" if span.table_row is not None else "rules-based shared document intelligence",
         confidence=confidence,
         inference_level=inference,
         notes=notes,
@@ -370,10 +492,10 @@ ASSAY_ENDPOINT_MARKERS = {
     "prior_exposure": r"\bigg\b",
     "presumptive_igm": r"\bigm\b",
     "presumptive_ns1": r"\b(?:ns1|nonstructural protein 1)\b",
-    "neutralizing_antibody": r"\b(?:prnt\d*|(?:micro)?neutraliz\w*|neutralis\w*|plaque reduction)\b",
+    "neutralizing_antibody": r"\b(?:prnt\d*|[cp]?vnt|(?:micro)?neutraliz\w*|neutralis\w*|plaque reduction)\b",
     "confirmed_active": r"\b(?:(?:rt[- ]?)?q?pcr|naat|viral rna|virus isolation|sequencing)\b",
 }
-NEUTRALIZATION_ASSAYS = {"PRNT", "Microneutralization"}
+NEUTRALIZATION_ASSAYS = {"PRNT", "Microneutralization", "Virus neutralization test"}
 MOLECULAR_ASSAYS = {"RT-qPCR", "RT-PCR/PCR", "Virus isolation", "Sequencing", "NAAT"}
 _NUMBER = r"(?<![\w.,])(\d{1,3}(?:,\d{3})+|\d{1,7})(?![\w.,]\d)"
 _PAIR = re.compile(_NUMBER + r"\s*(?:/|\bout of\b|\bof\b)\s*" + _NUMBER + r"(?!\d|\s*[/%])", re.I)
@@ -388,6 +510,12 @@ _ALL_POS = re.compile(r"\b(?:all|every|each)\s+(?:the\s+)?" + _SCREEN_POS + r"\b
 _STAGED = re.compile(r"\b(?:(?:screen(?:ing)?|primary)[- ]+positiv(?:e|es)|subset of (?:the )?positive|retested|verif(?:ied|ication)|confirmatory|confirmation|validation (?:subset|set|sample|panel))\b", re.I)
 _STRATUM = re.compile(r"\b(?:elisa|igg|igm|ns1)[- ]+positiv(?:e|es)\s+(?:specimens?|samples?|participants?|patients?|sera)\b", re.I)
 _TWO_STRATA = re.compile(r"\b(?:screen(?:ing)?[- ]+)?positiv(?:e|es)\b.{0,35}\band\b.{0,25}\b(?:screen(?:ing)?[- ]+)?negativ(?:e|es)\b", re.I)
+_TESTED_THEN_POSITIVE = re.compile(
+    r"\b(?:of|among)\s+(?:the\s+)?" + _NUMBER
+    + r"\s+[^,;.!?]{1,85}?\b(?:tested|assayed|screened)\b[\s,]+"
+    + _NUMBER + r"\s+(?:were\s+|tested\s+|had\s+)?(?:positive|seropositive)\b",
+    re.I,
+)
 
 
 def _virus_mentions(text: str) -> set[str]:
@@ -404,6 +532,87 @@ def _endpoint_mentions(text: str) -> list[tuple[int, str]]:
 
 def _pair_value(match: re.Match[str]) -> tuple[int, int]:
     return int(match[1].replace(",", "")), int(match[2].replace(",", ""))
+
+
+_TABLE_ID_HEADER = re.compile(r"\b(?:virus|arbovirus|pathogen|assay|endpoint|marker|antibody|test|cohort|group|population|strat(?:um|a)|outcome)\b", re.I)
+_TABLE_PAIR_HEADER = re.compile(r"\bn\s*/\s*n\b|\bpositive(?:s)?\s*/\s*tested\b", re.I)
+_TABLE_PAIR_CELL = re.compile(_PAIR.pattern + r"(?:\s*\(\d+(?:\.\d+)?\s*%\))?", re.I)
+_TABLE_POS_HEADER = re.compile(r"\b(?:positive(?:s)?|seropositive|detected)\b", re.I)
+_TABLE_TESTED_HEADER = re.compile(r"\b(?:tested|assayed)\b", re.I)
+_TABLE_NON_PREVALENCE = re.compile(
+    r"\b(?:false positives?|false negatives?|reference[- ](?:positive|negative)|"
+    r"assay validation|validation subset|sensitivity|specificity|cross[- ]reactivity|"
+    r"adjusted|weighted|posterior|predicted|controls?)\b", re.I,
+)
+
+
+def _table_count(cell: str) -> int | None:
+    match = re.fullmatch(r"(\d{1,3}(?:,\d{3})+|\d{1,7})(?:\s*\(\d+(?:\.\d+)?\s*%\))?", cell)
+    return int(match[1].replace(",", "")) if match else None
+
+
+def _table_spans(document: str, page: int, table: Mapping[str, Any]) -> list[TextSpan]:
+    """Verify each observation against its own row labels and explicit count headers."""
+    rows = table.get("rows", [])
+    if not rows:
+        return []
+    headers = rows[0]
+    caption = str(table.get("caption", ""))
+    label = str(table["label"])
+    split_pos = [i for i, h in enumerate(headers)
+                 if _TABLE_POS_HEADER.search(h) and not _TABLE_PAIR_HEADER.search(h) and
+                 ("%" not in h or re.search(r"\bn\b", h)) and not _TABLE_NON_PREVALENCE.search(h)]
+    split_tested = [i for i, h in enumerate(headers)
+                    if _TABLE_TESTED_HEADER.search(h) and not _TABLE_PAIR_HEADER.search(h) and
+                    not _TABLE_POS_HEADER.search(h) and "%" not in h]
+    paired_columns = [i for i, h in enumerate(headers) if _TABLE_PAIR_HEADER.search(h)]
+    spans: list[TextSpan] = []
+    for row_index, row in enumerate(rows[1:], 1):
+        if len(row) != len(headers) or not any(row):
+            continue
+        evidence = " | ".join(f"{h}: {cell}" for h, cell in zip(headers, row) if h and cell)
+        identifiers = " ".join(cell for h, cell in zip(headers, row)
+                               if _TABLE_ID_HEADER.search(h) and not _TABLE_PAIR_HEADER.search(h) and
+                               not _TABLE_POS_HEADER.search(h) and not _TABLE_TESTED_HEADER.search(h))
+        pairs: list[tuple[int, int, tuple[int, ...]]] = []
+        for i in paired_columns:
+            match = _TABLE_PAIR_CELL.fullmatch(row[i])
+            if match:
+                pairs.append((*_pair_value(match), (i,)))
+        if len(split_pos) == len(split_tested) == 1:
+            pos_col, tested_col = split_pos[0], split_tested[0]
+            n, total = _table_count(row[pos_col]), _table_count(row[tested_col])
+            if n is not None and total is not None:
+                pairs.append((n, total, (pos_col, tested_col)))
+        found: list[TextSpan] = []
+        for n, total, cols in pairs:
+            measure_header = " ".join(headers[i] for i in cols)
+            local = f"{identifiers} {measure_header}"
+            context = f"{caption} {local}"
+            if not 0 <= n <= total or total == 0 or _TABLE_NON_PREVALENCE.search(context) or _TWO_STRATA.search(context):
+                continue
+            local_viruses, caption_viruses = _virus_mentions(local), _virus_mentions(caption)
+            if len(caption_viruses) == 1 and local_viruses and not local_viruses <= caption_viruses:
+                continue  # A lone contradictory caption label needs manual review.
+            viruses = local_viruses or caption_viruses
+            local_endpoints = {key for _, key in _endpoint_mentions(local)}
+            caption_endpoints = {key for _, key in _endpoint_mentions(caption)}
+            staged = bool(_STAGED.search(context) or _STRATUM.search(context))
+            if len(caption_endpoints) == 1 and local_endpoints and not local_endpoints <= caption_endpoints and not staged:
+                continue
+            endpoints = local_endpoints or caption_endpoints
+            if len(viruses) > 1 or len(endpoints) != 1:
+                continue
+            if staged and not re.search(r"\b(?:screen(?:ing)?|primary)[- ]+positiv", context, re.I):
+                continue  # Unspecified subsets aren't presumed to be a verification stratum.
+            row_parts = [f"{h}: {cell}" for i, (h, cell) in enumerate(zip(headers, row))
+                         if cell and h and (i in cols or (_TABLE_ID_HEADER.search(h) and
+                              not (_TABLE_POS_HEADER.search(h) or _TABLE_TESTED_HEADER.search(h) or _TABLE_PAIR_HEADER.search(h))))]
+            excerpt = " | ".join(([caption] if caption else []) + row_parts)
+            found.append(TextSpan(document, page, "Table", excerpt[:1200], evidence[:1600], label, row_index,
+                                  TableResult(next(iter(viruses), ""), next(iter(endpoints)), n, total, staged)))
+        spans.extend(found or [TextSpan(document, page, "Table", evidence[:1200], caption, label, row_index)])
+    return spans
 
 
 def _verification_pair(span: TextSpan) -> tuple[int, int] | None:
@@ -427,6 +636,12 @@ def _count_candidates(
     if marker_key not in ASSAY_ENDPOINT_MARKERS:
         return candidates  # Validation needs an explicit stratum-specific contingency table.
     for span in spans:
+        if span.table_row is not None:
+            observation = span.table_result
+            if (observation and observation.endpoint_key == marker_key and observation.staged == staged and
+                (observation.virus == virus or (not observation.virus and single_virus))):
+                candidates.append({"numerator": observation.numerator, "denominator": observation.denominator, "span": span})
+            continue
         text = span.text
         if not _OBSERVED_OUTCOME.search(text) or _NON_OBSERVED.search(text) or _PLAN.search(text):
             continue
@@ -436,6 +651,14 @@ def _count_candidates(
         matches = list(_PAIR.finditer(text))
         markers = _endpoint_mentions(text[:matches[0].start()] if len(matches) > 1 else text) if matches else []
         keys = [key for _, key in markers]
+        if not matches:
+            verified_counts = _TESTED_THEN_POSITIVE.search(text)
+            markers_here = {key for _, key in _endpoint_mentions(text)}
+            if verified_counts and markers_here == {marker_key} and bool(_STAGED.search(text)) == staged:
+                denominator, numerator = _pair_value(verified_counts)
+                if 0 <= numerator <= denominator and denominator:
+                    candidates.append({"numerator": numerator, "denominator": denominator, "span": span})
+            continue
         if len(matches) > 1:
             # Map parallel marker/result lists only when the authors explicitly
             # say "respectively" and every marker has one corresponding pair.
@@ -477,6 +700,8 @@ def _confirmation(
         return fields
     linked: list[tuple[TextSpan, list[str]]] = []
     for span in spans:
+        if span.table_row is not None:
+            continue  # Positive outcome cells do not establish who received confirmation.
         mentions = _virus_mentions(span.text)
         if (mentions and mentions != {virus}) or (not mentions and not single_virus):
             continue
@@ -589,10 +814,20 @@ def _path_for(endpoint_key: str, coverage: str, confirmation_role: str) -> str:
     }.get(endpoint_key, "serology_apparent")
 
 
-def _q_evidence(spans: Sequence[TextSpan], virus: str, endpoint_terms: Sequence[str]) -> dict[str, list[EvidenceItem]]:
+def _q_evidence(spans: Sequence[TextSpan], virus: str, endpoint_key: str) -> dict[str, list[EvidenceItem]]:
     result: dict[str, list[EvidenceItem]] = {}
+    local_spans = [(span, {key for _, key in _endpoint_mentions(span.text)}) for span in spans
+                   if _virus_mentions(span.text) in (set(), {virus})]
     for code, terms in Q_TERMS.items():
-        matches = _ranked_spans(spans, terms, 8, virus)
+        scoped = []
+        for span, markers in local_spans:
+            if code in {"Q5", "Q6a", "Q6b", "Q7", "Q8", "Q9", "Q10"} and markers and markers != {endpoint_key}:
+                continue
+            if span.table_row is not None and (code != "Q8" or not span.table_result
+                    or span.table_result.endpoint_key != endpoint_key or span.table_result.staged):
+                continue
+            scoped.append(span)
+        matches = _ranked_spans(scoped, terms, 8, virus)
         if code == "Q9":
             matches = [
                 span for span in matches
@@ -623,7 +858,8 @@ def extract_document_model(sources: Sequence[Mapping[str, Any]], rule_version: s
     """Create one auditable evidence model from pre-read main/supplement sources."""
     if not sources:
         raise ValueError("At least one source document is required.")
-    spans = build_spans(sources)
+    indexed = build_spans(sources)
+    spans = [span for span in indexed if span.section not in NON_STUDY_SECTIONS and not UNTRUSTED_DIRECTIVE.search(span.text)]
     combined_pages: list[str] = []
     for source in sources:
         combined_pages.extend(str(page) for page in source.get("pages", []))
@@ -655,9 +891,11 @@ def extract_document_model(sources: Sequence[Mapping[str, Any]], rule_version: s
             continue
         if endpoint_key == "neutralizing_antibody":
             independent_neutralization_endpoint = bool(
-                re.search(r"neutraliz(?:ing|ing-antibody|ation|ation-antibody)\s+(?:antibody\s+)?prevalence", combined_text)
-                or re.search(r"(?:all|every|each)\s+(?:participants?|samples?|specimens?).{0,80}(?:prnt|neutraliz)", combined_text)
-                or re.search(r"(?:prnt|neutraliz)[^.;]{0,80}\b\d{1,7}\s*/\s*\d{1,7}\b", combined_text)
+                any(re.search(r"\bneutraliz(?:ing(?:-antibody)?|ation(?:-antibody)?)\s+(?:antibody\s+)?prevalence\b", span.text, re.I)
+                    or re.search(r"\b(?:all|every|each)\s+(?:the\s+)?(?:participants?|samples?|specimens?).{0,80}"
+                                 r"\b(?:prnt|[cp]?vnt|neutraliz\w*)\b", span.text, re.I)
+                    for span in spans if not _STAGED.search(span.text) and not _STRATUM.search(span.text))
+                or any(_count_candidates(spans, endpoint_key, virus, single_virus) for virus in viruses)
             )
             if not independent_neutralization_endpoint:
                 continue
@@ -756,7 +994,7 @@ def extract_document_model(sources: Sequence[Mapping[str, Any]], rule_version: s
                         "field": group,
                         "candidates": [{"numerator": row["numerator"], "denominator": row["denominator"],
                                         "evidence_text": row["span"].text,
-                                        "location": asdict(SourceLocation(row["span"].document, row["span"].page, row["span"].section))}
+                                        "location": asdict(row["span"].location)}
                                        for row in pairs_source],
                         "reason": "Multiple observed n/N pairs could correspond to the same endpoint or stage; no pair was selected.",
                         "resolution_status": "needs_review",
@@ -805,14 +1043,16 @@ def extract_document_model(sources: Sequence[Mapping[str, Any]], rule_version: s
             if path == "serology_apparent" and endpoint_key != "prior_exposure":
                 path = default_path
             candidate_id = f"{virus}-{endpoint_key}-{len(candidates) + 1}"
-            candidates.append(EndpointCandidate(candidate_id, virus, endpoint_key, endpoint_label, path, fields, _q_evidence(spans, virus, endpoint_terms), conflicts))
+            candidates.append(EndpointCandidate(candidate_id, virus, endpoint_key, endpoint_label, path, fields, _q_evidence(spans, virus, endpoint_key), conflicts))
 
     warnings: list[str] = []
     if any(source.get("scanned_or_empty") for source in sources):
         warnings.append("One or more source files contained no extractable text and require OCR or manual review.")
+    for source in sources:
+        warnings.extend(f"{source.get('name', 'article.pdf')}: {warning}" for warning in source.get("layout_warnings", []))
     return DocumentEvidenceModel(
         document_id=str(document_id),
-        sources=[{key: value for key, value in source.items() if key != "pages"} for source in sources],
+        sources=[{key: value for key, value in source.items() if key not in {"pages", "layout_pages"}} for source in sources],
         article_fields=article_fields,
         candidates=candidates,
         evidence_index=[
@@ -822,12 +1062,14 @@ def extract_document_model(sources: Sequence[Mapping[str, Any]], rule_version: s
                 "page": span.page,
                 "section": span.section,
                 "text": span.text,
-                "table_or_figure": (
-                    span.section if span.section in {"Table", "Figure"} else ""
-                ),
+                "context_window": span.context_window,
+                "table_or_figure": span.table_or_figure,
+                "table_row": span.table_row,
+                "table_result": asdict(span.table_result) if span.table_result else None,
+                "eligible_for_retrieval": span.section not in NON_STUDY_SECTIONS and not UNTRUSTED_DIRECTIVE.search(span.text),
                 "untrusted_source": True,
             }
-            for index, span in enumerate(spans, start=1)
+            for index, span in enumerate(indexed, start=1)
         ],
         pages=combined_pages,
         provenance={
@@ -836,6 +1078,8 @@ def extract_document_model(sources: Sequence[Mapping[str, Any]], rule_version: s
             "extraction_engine_version": ENGINE_VERSION,
             "dare_arbo_rule_version": rule_version,
             "main_document_sha256": sources[0].get("sha256") or bundle_parts[0][2],
+            "text_reader": "pypdf",
+            "layout_reader": "pdfplumber (ruled table geometry)",
             "parsed_once": True,
         },
         warnings=warnings,
@@ -845,6 +1089,16 @@ def extract_document_model(sources: Sequence[Mapping[str, Any]], rule_version: s
 def parse_pdf_bundle(main_pdf: bytes, main_name: str, supplements: Sequence[tuple[str, bytes]] = (), rule_version: str = "") -> DocumentEvidenceModel:
     """Read one article plus optional supplements and extract a shared model."""
     sources = [read_pdf(main_pdf, main_name, "main")]
-    sources.extend(read_pdf(raw, name, "supplement") for name, raw in supplements)
+    labels = {main_name.casefold()}
+    for original_name, raw in supplements:
+        name = original_name
+        index = 2
+        while name.casefold() in labels:
+            name = f"{original_name} (source {index})"
+            index += 1
+        labels.add(name.casefold())
+        supplement = read_pdf(raw, name, "supplement")
+        supplement["original_name"] = original_name
+        sources.append(supplement)
     return extract_document_model(sources, rule_version=rule_version)
 

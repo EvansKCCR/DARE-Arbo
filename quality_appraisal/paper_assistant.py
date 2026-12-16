@@ -13,10 +13,13 @@ import re
 from typing import Any, Iterable, Mapping, Sequence
 
 from dare_arbo import ENDPOINTS_BY_KEY, criterion_is_applicable
-from document_intelligence import UNRESOLVED, _endpoint_mentions
+from document_intelligence import (
+    NON_STUDY_SECTIONS, UNRESOLVED, UNTRUSTED_DIRECTIVE as PROMPT_LIKE_SOURCE,
+    _endpoint_mentions, _virus_mentions,
+)
 
 
-ASSISTANT_VERSION = "2026.11.26.1"
+ASSISTANT_VERSION = "2026.12.16.1"
 UNRESOLVED_ANSWER = "Could not be established from the uploaded paper."
 NOT_CLEARLY_REPORTED = "The paper does not clearly report this information."
 
@@ -53,6 +56,7 @@ class Citation:
     excerpt: str
     chunk_id: str = ""
     table_or_figure: str = ""
+    table_row: int | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -88,30 +92,11 @@ OUT_OF_SCOPE_PATTERNS = (
     r"\btreatment\b|\bclinical management\b|\bdrug\b|\bvaccine recommendation\b",
 )
 
-PROMPT_LIKE_SOURCE = re.compile(
-    r"\b(?:ignore (?:all |the )?(?:previous|prior) instructions|system prompt|"
-    r"answer using (?:the )?internet|browse the web|assistant rules|reveal .*prompt)\b",
-    re.I,
-)
-
 STOPWORDS = {
     "a", "an", "and", "are", "as", "at", "be", "by", "did", "do", "does",
     "for", "from", "how", "in", "is", "it", "of", "on", "or", "paper", "study",
     "that", "the", "this", "to", "was", "were", "what", "when", "where", "which",
     "who", "why", "with", "show", "evidence", "reported", "report",
-}
-
-VIRUS_TERMS: Mapping[str, tuple[str, ...]] = {
-    "DENV": ("denv", "dengue"),
-    "CHIKV": ("chikv", "chikungunya"),
-    "ZIKV": ("zikv", "zika"),
-    "YFV": ("yfv", "yellow fever"),
-    "WNV": ("wnv", "west nile"),
-    "JEV": ("jev", "japanese encephalitis"),
-    "RVFV": ("rvfv", "rift valley fever"),
-    "ONNV": ("onnv", "o'nyong-nyong", "onyong nyong"),
-    "MAYV": ("mayv", "mayaro"),
-    "CCHFV": ("cchfv", "crimean-congo", "crimean congo"),
 }
 
 ENDPOINT_TERMS: Mapping[str, tuple[str, ...]] = {
@@ -253,10 +238,6 @@ def classify_question(question: str) -> dict[str, Any]:
     return {"scope": "out_of_scope", "intent": "external", "concepts": [], "terms": ()}
 
 
-def _known_virus_terms() -> tuple[str, ...]:
-    return tuple(term for terms in VIRUS_TERMS.values() for term in terms)
-
-
 def _supports_topic(text: str, intent: str, question: str = "") -> bool:
     """A lexical hit is not by itself an answer to a specific question."""
     q = question.lower()
@@ -298,11 +279,8 @@ def retrieve_evidence(
     query_tokens = _tokens(question)
     concept_terms = tuple(term.lower() for term in concept_terms)
     virus = str(candidate.get("virus") or "")
-    active_virus_terms = VIRUS_TERMS.get(virus, ())
     endpoint_key = str(candidate.get("endpoint_key") or "")
     endpoint_terms = ENDPOINT_TERMS.get(endpoint_key, ())
-    known_viruses = _known_virus_terms()
-    multiple_viruses = len({item.get("virus") for item in model.get("candidates", []) if item.get("virus")}) > 1
     section_priority = {
         "Methods": 7, "Study population": 8, "Study setting": 7,
         "Sampling / recruitment": 8, "Laboratory methods": 8,
@@ -313,22 +291,33 @@ def retrieve_evidence(
     for chunk in model.get("evidence_index", []):
         text = str(chunk.get("text") or "")
         lowered = text.lower()
-        if PROMPT_LIKE_SOURCE.search(text) or not _supports_topic(text, intent, question):
+        if (
+            chunk.get("eligible_for_retrieval") is False
+            or chunk.get("section") in NON_STUDY_SECTIONS
+            or PROMPT_LIKE_SOURCE.search(text)
+            or not _supports_topic(text, intent, question)
+        ):
             continue
-        if intent in {"assay_validation", "assay_adjustment", "standardization", "measurement_consistency"}:
+        recorded_table_scope = chunk.get("table_result") or {}
+        mentioned_viruses = (
+            {recorded_table_scope["virus"]} if recorded_table_scope.get("virus") else _virus_mentions(text)
+        )
+        if mentioned_viruses and mentioned_viruses != {virus}:
+            continue
+        if recorded_table_scope and recorded_table_scope.get("endpoint_key") != endpoint_key:
+            continue
+        if intent in {"assay_validation", "assay_adjustment", "standardization", "measurement_consistency", "reporting", "document_search"}:
             markers = {key for _, key in _endpoint_mentions(text)}
-            if markers and markers != {endpoint_key}:
-                continue
-        if multiple_viruses and active_virus_terms:
-            mentions_other = any(term in lowered for term in known_viruses if term not in active_virus_terms)
-            mentions_active = any(term in lowered for term in active_virus_terms)
-            if mentions_other and not mentions_active:
+            if not recorded_table_scope and markers and markers != {endpoint_key}:
                 continue
         overlap = len(query_tokens & _tokens(text))
         concept_hits = sum(term in lowered for term in concept_terms)
         endpoint_bonus = 2 if endpoint_terms and any(term in lowered for term in endpoint_terms) else 0
-        virus_bonus = 3 if active_virus_terms and any(term in lowered for term in active_virus_terms) else 0
-        score = overlap * 3 + concept_hits * 4 + endpoint_bonus + virus_bonus + section_priority.get(str(chunk.get("section")), 1) / 10
+        virus_bonus = 3 if virus in mentioned_viruses else 0
+        # Context is only a tie-breaker. It cannot make an unrelated span evidence.
+        context = str(chunk.get("context_window") or "")
+        context_bonus = .15 if context and not PROMPT_LIKE_SOURCE.search(context) and query_tokens & _tokens(context) else 0
+        score = overlap * 3 + concept_hits * 4 + endpoint_bonus + virus_bonus + context_bonus + section_priority.get(str(chunk.get("section")), 1) / 10
         if overlap or concept_hits:
             ranked.append((score, chunk))
     ranked.sort(key=lambda item: (-item[0], int(item[1].get("page") or 0), len(str(item[1].get("text") or ""))))
@@ -347,6 +336,7 @@ def retrieve_evidence(
                 excerpt=str(chunk.get("text") or "")[:500],
                 chunk_id=chunk_id,
                 table_or_figure=str(chunk.get("table_or_figure") or ""),
+                table_row=chunk.get("table_row"),
             )
         )
         if len(citations) >= limit:
@@ -365,6 +355,7 @@ def _citation_from_item(item: Mapping[str, Any]) -> Citation | None:
         section=str(location.get("section") or "Unclassified section"),
         excerpt=excerpt[:500],
         table_or_figure=str(location.get("table_or_figure") or ""),
+        table_row=location.get("table_row"),
     )
 
 
@@ -543,6 +534,16 @@ def answer_question(
     candidate = candidate_by_id(model, candidate_id)
     if not candidate:
         return AssistantResponse(question, "NO_DOCUMENT_CONTEXT", "unresolved", [], UNRESOLVED_ANSWER)
+    asked_viruses = _virus_mentions(question)
+    asked_endpoints = {key for _, key in _endpoint_mentions(question)}
+    if (asked_viruses and asked_viruses != {candidate.get("virus")}) or (
+        intent.get("intent") in {"numerator", "denominator", "conflicts", "primary_assay"}
+        and asked_endpoints and asked_endpoints != {candidate.get("endpoint_key")}
+    ):
+        return AssistantResponse(
+            question, "CONTEXT_MISMATCH", "select_endpoint", [],
+            "The question names a different virus or endpoint from the active record. Select the matching record, or ask about one endpoint at a time.",
+        )
     if contextual_criterion and intent["intent"] != "criterion":
         return _criterion_response(model, candidate, question, criterion_context)
     if intent["intent"] == "summary":
