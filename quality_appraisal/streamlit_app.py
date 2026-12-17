@@ -318,9 +318,84 @@ def render_context_bar(items: dict[str, Any]) -> None:
     )
 
 
+def workflow_tab_labels(labels: tuple[str, ...] | list[str], icons: tuple[str, ...]) -> list[str]:
+    return [f":material/{icon}: {label}" for label, icon in zip(labels, icons, strict=True)]
+
+
 def render_workflow_steps(labels: tuple[str, ...] | list[str], icons: tuple[str, ...]) -> list[Any]:
     """Create readable, icon-labelled tabs without changing how the forms run."""
-    return st.tabs([f":material/{icon}: {label}" for label, icon in zip(labels, icons, strict=True)])
+    return st.tabs(workflow_tab_labels(labels, icons))
+
+
+ASSESSOR_STEP_NAMES = ("Endpoint", "Study & evidence", "Domain appraisal", "Review & export")
+ASSESSOR_STEP_TABS = workflow_tab_labels(
+    [f"{index} · {label}" for index, label in enumerate(ASSESSOR_STEP_NAMES, 1)],
+    ("flag", "description", "fact_check", "download"),
+)
+ASSESSOR_DOMAIN_TABS = workflow_tab_labels(DOMAINS, ("groups", "diversity_3", "science", "description"))
+ASSESSOR_NAV_KEYS = ("assessor_step_tabs", "assessor_domain_tabs")
+
+
+def jump_assessor_step(step: int, domain: int | None = None) -> None:
+    """Run before the tab widgets are instantiated, preserving every answer."""
+    st.session_state["assessor_step_tabs"] = ASSESSOR_STEP_TABS[step]
+    if domain is not None:
+        st.session_state["assessor_domain_tabs"] = ASSESSOR_DOMAIN_TABS[domain]
+    st.session_state["assessor_scroll_to_step"] = (step, domain)
+
+
+def assessor_step_footer(
+    key: str,
+    previous: tuple[int, ...] | None = None,
+    following: tuple[int, ...] | None = None,
+) -> None:
+    with st.container(key=f"assessor_step_footer_{key}"):
+        back, onward = st.columns(2)
+        for col, direction, destination in ((back, "Back", previous), (onward, "Next", following)):
+            if destination is None:
+                continue
+            if direction == "Next" and destination[0] == 3:
+                label = "Review responses"
+            elif len(destination) == 2 and key.startswith("domain_"):
+                label = DOMAINS[destination[1]]
+            else:
+                label = ASSESSOR_STEP_NAMES[destination[0]]
+            col.button(
+                f"{direction}: {label}",
+                key=f"assessor_{key}_{direction.lower()}",
+                icon=":material/arrow_forward:" if direction == "Next" else ":material/arrow_back:",
+                type="primary" if direction == "Next" else "secondary",
+                width="stretch",
+                on_click=jump_assessor_step,
+                args=destination,
+            )
+
+
+def scroll_to_assessor_step() -> None:
+    destination = st.session_state.pop("assessor_scroll_to_step", None)
+    if destination is None:
+        return
+    step, domain = destination
+    # Static selectors and validated indices only; never run JavaScript from assessment data.
+    selector = ".st-key-assessor_domain_tabs" if domain is not None and domain > 0 else ".st-key-assessor_workflow"
+    index = domain if selector.endswith("domain_tabs") else step
+    st.html(
+        f"""<script>(() => {{
+          let remaining = 90;
+          const jump = () => {{
+            const section = document.querySelector({json.dumps(selector)});
+            const tab = section?.querySelector('[role="tablist"]')?.querySelectorAll('[role="tab"]')[{index}];
+            if (section?.getClientRects().length && tab?.getAttribute('aria-selected') === 'true') {{
+              section.scrollIntoView({{block: 'start', behavior: 'instant'}});
+              tab.focus({{preventScroll: true}});
+            }} else if (--remaining > 0) {{
+              requestAnimationFrame(jump);
+            }}
+          }};
+          requestAnimationFrame(jump);
+        }})();</script>""",
+        unsafe_allow_javascript=True,
+    )
 
 
 def render_section_header(
@@ -462,22 +537,19 @@ def render_review_summary(result: dict[str, Any]) -> None:
 
 
 WORKSPACE_PALETTE = {
-    # Light provides the blue-green and white reference treatment. Dark keeps
-    # the same hierarchy but follows the hosting Streamlit color scheme.
-    "page-bg": ("#EDF5F5", "#101B22"),
-    "surface": ("#FFFFFF", "#172630"),
-    "surface-alt": ("#F1F8FA", "#203440"),
-    "tint-blue": ("#E9F3FA", "#213847"),
-    "tab-track": ("#EAF3F5", "#12232C"),
-    "ink": ("#1A3641", "#E7F2F5"),
-    "muted": ("#47636E", "#AEC6D0"),
-    "heading": ("#15343E", "#F0F8FA"),
-    "heading-secondary": ("#264A58", "#D4E8EE"),
-    "border": ("#CBDDE1", "#415C67"),
-    "border-strong": ("#809DA7", "#7293A1"),
-    "accent": ("#176D65", "#64D8CA"),
-    "accent-text": ("#145D57", "#A4EBE1"),
-    "teal-pale": ("#E4F3F0", "#1C3C3B"),
+    "page-bg": ("#EEF5FC", "#101B29"),
+    "surface": ("#FFFFFF", "#172638"),
+    "surface-alt": ("#F6F9FD", "#203348"),
+    "tint-blue": ("#E6F0FC", "#253D56"),
+    "tab-track": ("#EDF4FC", "#152639"),
+    "ink": ("#213C56", "#E7EFF8"),
+    "muted": ("#486078", "#B2C5DA"),
+    "heading": ("#102D47", "#F0F6FC"),
+    "heading-secondary": ("#294967", "#D6E6F8"),
+    "border": ("#CDDCEB", "#435A73"),
+    "border-strong": ("#8098B2", "#7894B0"),
+    "accent": ("#286A9E", "#95CAEF"),
+    "accent-text": ("#245C86", "#ACD7F7"),
     "orange-pale": ("#FFF7ED", "#3B2A21"),
     "orange-700": ("#C2410C", "#FDBA74"),
     "blue-600": ("#286A9E", "#95CAEF"),
@@ -519,8 +591,8 @@ def configure_page() -> None:
           --dare-navy-950: #071C35;
           --dare-navy-900: #0B2947;
           --dare-navy-800: #123B5D;
-          --dare-teal-700: #176D65;
-          --dare-teal-800: #145950;
+          --dare-action-bg: #245E8F;
+          --dare-action-hover: #17496F;
           --dare-radius: 16px;
           --dare-toolbar-clearance: 4rem;
           --dare-page-gutter: clamp(1rem, 2.6vw, 2.7rem);
@@ -702,7 +774,7 @@ def configure_page() -> None:
           justify-content: space-between;
           gap: 1.25rem;
           padding: clamp(1.25rem, 3.5vw, 2.8rem);
-          background: linear-gradient(115deg, var(--dare-tint-blue), var(--dare-teal-pale));
+          background: linear-gradient(115deg, var(--dare-surface), var(--dare-tint-blue));
           border: 1px solid var(--dare-border);
           border-radius: 20px;
         }
@@ -905,9 +977,9 @@ def configure_page() -> None:
         .dare-endpoint-summary {
           padding: .95rem 1rem;
           margin: .2rem 0 .8rem;
-          background: linear-gradient(135deg, var(--dare-surface-alt), var(--dare-teal-pale));
+          background: linear-gradient(135deg, var(--dare-surface), var(--dare-tint-blue));
           border: 1px solid var(--dare-border);
-          border-left: 5px solid var(--dare-teal-700);
+          border-left: 5px solid var(--dare-action-bg);
           border-radius: 12px;
         }
         .dare-endpoint-summary__top {
@@ -1041,7 +1113,7 @@ def configure_page() -> None:
           border-radius: 999px;
           padding: .3rem .65rem;
           margin: .12rem .35rem .2rem 0;
-          background: var(--dare-teal-pale);
+          background: var(--dare-tint-blue);
           color: var(--dare-accent-text);
           border: 1px solid var(--dare-border);
           font-size: .8rem;
@@ -1071,7 +1143,7 @@ def configure_page() -> None:
           position: absolute;
           inset: 0 auto 0 0;
           width: 4px;
-          background: var(--dare-teal-700);
+          background: var(--dare-action-bg);
         }
         [data-testid="stMetricLabel"] p {
           color: var(--dare-muted);
@@ -1098,7 +1170,7 @@ def configure_page() -> None:
         .stDownloadButton > button:hover,
         [data-testid="stFormSubmitButton"] > button:hover {
           transform: translateY(-1px);
-          background: var(--dare-teal-pale);
+          background: var(--dare-tint-blue);
           border-color: var(--dare-accent);
           color: var(--dare-accent-text);
           box-shadow: 0 6px 16px rgba(15, 118, 110, .16);
@@ -1111,15 +1183,15 @@ def configure_page() -> None:
         }
         .stButton > button[kind="primary"],
         [data-testid="stFormSubmitButton"] > button[kind="primary"] {
-          background: var(--dare-teal-700);
-          border-color: var(--dare-teal-700);
+          background: var(--dare-action-bg);
+          border-color: var(--dare-action-bg);
           color: #FFFFFF;
-          box-shadow: 0 7px 18px rgba(15, 118, 110, .2);
+          box-shadow: 0 7px 18px rgba(36, 94, 143, .17);
         }
         .stButton > button[kind="primary"]:hover,
         [data-testid="stFormSubmitButton"] > button[kind="primary"]:hover {
-          background: var(--dare-teal-800);
-          border-color: var(--dare-teal-800);
+          background: var(--dare-action-hover);
+          border-color: var(--dare-action-hover);
           color: #FFFFFF;
         }
         button:disabled,
@@ -1136,7 +1208,7 @@ def configure_page() -> None:
           border-radius: var(--dare-radius);
         }
         [data-testid="stFileUploaderDropzone"]:hover {
-          background: var(--dare-teal-pale);
+          background: var(--dare-tint-blue);
           border-color: var(--dare-accent);
         }
         [data-testid="stTabs"] [role="tablist"] {
@@ -1186,6 +1258,17 @@ def configure_page() -> None:
         }
         .st-key-assessor_workspace_nav button,
         .st-key-appraiser_workspace_nav button { min-height: 46px; }
+        .st-key-assessor_workflow, .st-key-assessor_domain_tabs {
+          scroll-margin-top: calc(var(--dare-toolbar-clearance) + .35rem);
+        }
+        [class*="st-key-assessor_step_footer_"] {
+          padding: .65rem;
+          margin-top: .45rem;
+          border: 1px solid var(--dare-border);
+          border-radius: 10px;
+          background: var(--dare-surface-alt);
+        }
+        [class*="st-key-assessor_step_footer_"] button { min-height: 44px; }
         [role="tabpanel"] {
           padding-top: .8rem;
         }
@@ -1246,7 +1329,7 @@ def configure_page() -> None:
           border-radius: 10px;
         }
         [data-testid="stProgress"] > div > div > div {
-          background-color: var(--dare-teal-700);
+          background-color: var(--dare-action-bg);
         }
         hr { border-color: var(--dare-border); }
         a { color: var(--dare-link); text-underline-offset: 2px; }
@@ -1388,7 +1471,9 @@ def retain_workspace_drafts(page: str) -> None:
     previous_page = st.session_state.get("previous_workspace_page")
     if previous_page == "Assessor" and page != "Assessor":
         st.session_state["assessor_draft_snapshot"] = {
-            key: st.session_state[key] for key in assessor_draft_widget_keys()
+            key: st.session_state[key]
+            for key in (*assessor_draft_widget_keys(), *ASSESSOR_NAV_KEYS)
+            if key in st.session_state
         }
     elif page == "Assessor" and previous_page != "Assessor":
         for key, value in st.session_state.pop("assessor_draft_snapshot", {}).items():
@@ -1618,7 +1703,7 @@ def top_navigation() -> str:
             with settings.popover("Settings", icon=":material/settings:", use_container_width=True):
                 st.markdown("**Appearance**")
                 st.caption(
-                    "The workspace follows your theme. To choose Light, Dark, or the system theme, "
+                    "The default palette is soft blue and white. To choose Light, Dark, or the system theme, "
                     "open the app menu (⋮) → Settings."
                 )
                 custom_background = st.checkbox(
@@ -1720,6 +1805,8 @@ def reset_single_assessment() -> None:
     for key in assessor_draft_widget_keys():
         del st.session_state[key]
     st.session_state.pop("assessor_draft_snapshot", None)
+    for key in (*ASSESSOR_NAV_KEYS, "assessor_scroll_to_step"):
+        st.session_state.pop(key, None)
     st.session_state.pop("assessor_refresh_stage", None)
     st.session_state.pop("assessor_refresh_origin", None)
     st.session_state.pop("assessor_archived_revisions", None)
@@ -2714,12 +2801,17 @@ def assessment_form(pathway: str, endpoint_key: str) -> tuple[dict[str, Any], di
             **Q5 — completeness:** calculate Total tested / Total recruited and, when staged testing applies, actual completed / planned. The lower applicable percentage scores 0 if <70%, 1 if 70% to <80%, and 2 if ≥80%.
             """
         )
-    tabs = render_workflow_steps(DOMAINS, ("groups", "diversity_3", "science", "description"))
-    for tab, domain in zip(tabs, DOMAINS):
+    tabs = st.tabs(ASSESSOR_DOMAIN_TABS, key="assessor_domain_tabs", on_change="rerun")
+    for index, (tab, domain) in enumerate(zip(tabs, DOMAINS, strict=True)):
         with tab:
             for criterion in CRITERIA:
                 if criterion.domain == domain:
                     criterion_panel(criterion, pathway, endpoint_key)
+            assessor_step_footer(
+                f"domain_{index}",
+                previous=(2, index - 1) if index else (1,),
+                following=(2, index + 1) if index + 1 < len(DOMAINS) else (3,),
+            )
     scores = {criterion.code: st.session_state.get(f"score_{criterion.code}") for criterion in CRITERIA}
     comments = {criterion.code: st.session_state.get(f"comment_{criterion.code}", "") for criterion in CRITERIA}
     return scores, comments
@@ -2765,6 +2857,65 @@ def overview_color_controls() -> dict[str, str]:
     return selected
 
 
+def render_assessor_responses(
+    metadata: dict[str, Any], endpoint_key: str, pathway: str,
+    scores: dict[str, Any], comments: dict[str, str],
+) -> None:
+    st.subheader("Review responses")
+    with st.expander("Study, endpoint, and assay details"):
+        overview = {
+            "Study ID": metadata.get("study_id"),
+            "Citation or DOI": metadata.get("citation"),
+            "Arbovirus": metadata.get("virus"),
+            "Target population": metadata.get("target_population"),
+            "Synthesis endpoint": ENDPOINTS_BY_KEY[endpoint_key].label,
+            "Primary assay": metadata.get("primary_assay"),
+            "Confirmatory assay": metadata.get("confirmatory_assay"),
+        }
+        st.dataframe(
+            pd.DataFrame([{"Field": label, "Response": value or "Not entered"} for label, value in overview.items()]),
+            hide_index=True, width="stretch",
+        )
+    rows = []
+    for criterion in CRITERIA:
+        score = scores.get(criterion.code)
+        applicable = criterion_is_applicable(criterion.code, pathway, endpoint_key)
+        rows.append({
+            "Item": criterion.code,
+            "Criterion": criterion.label,
+            "Response": (
+                "Not applicable" if not applicable
+                else "Not scored" if score is None
+                else f"{score} / {criterion.maximum}"
+            ),
+            "Audit comment / rationale": (comments.get(criterion.code) or "") if applicable else "",
+        })
+    st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
+
+
+def render_saved_assessments() -> None:
+    registry = st.session_state["registry"]
+    if not registry:
+        return
+    with st.expander(f"Saved assessments in this session ({len(registry)})"):
+        st.caption("These are the same saved records available in Appraiser. Download a copy to keep it after this session.")
+
+        def saved_label(index: int) -> str:
+            record = registry[index]
+            label = " · ".join(str(value) for value in (record.get("study_id"), record.get("virus")) if value)
+            return f"{index + 1} · {label or 'Unnamed assessment'}"
+
+        selected_index = st.selectbox(
+            "Saved assessment", options=list(range(len(registry))), format_func=saved_label,
+            index=len(registry) - 1, key="assessor_saved_record_selection",
+        )
+        st.download_button(
+            "Download saved assessment (JSON)", record_to_json(registry[selected_index]).encode("utf-8"),
+            f"dare_arbo_saved_{selected_index + 1}.json", "application/json",
+            key="assessor_download_saved_assessment", on_click="ignore",
+        )
+
+
 def single_results(
     metadata: dict[str, Any],
     endpoint_key: str,
@@ -2776,8 +2927,8 @@ def single_results(
 ) -> None:
     render_section_header(
         "04",
-        "Review, validate, and export",
-        "Confirm completeness, inspect the estimator audit, and download presentation- and synthesis-ready outputs.",
+        "Review, save, and download",
+        "Check responses and audit comments before saving a session copy or downloading your assessment.",
     )
     result = score_assessment(scores, pathway, endpoint_key)
     timing = update_assessment_timing(scores, comments, result["complete"])
@@ -2850,13 +3001,16 @@ def single_results(
     if not assessor_id:
         st.warning(
             "Enter an Assessor ID in the study-details section before saving this "
-            "assessment to the Appraiser registry."
+            "assessment to the session registry. Downloads do not require an ID."
         )
 
     if result["complete"]:
         st.success("All applicable criteria are scored. The total remains continuous and should be interpreted with the domain scores and audit comments.")
     else:
         st.warning("This assessment is incomplete. Unscored applicable items currently contribute zero to the displayed draft total.")
+
+    render_assessor_responses(metadata, endpoint_key, pathway, scores, comments)
+    review_actions = st.container()
 
     if path_definition:
         st.markdown(
@@ -2957,7 +3111,7 @@ def single_results(
     )
     chart = (
         alt.Chart(domain_df)
-        .mark_bar(cornerRadiusEnd=6, color="#18864b")
+        .mark_bar(cornerRadiusEnd=6, color="#286A9E")
         .encode(
             x=alt.X("Attainment (%):Q", scale=alt.Scale(domain=[0, 100]), title="Descriptive domain attainment (%)"),
             y=alt.Y("Domain:N", sort=list(DOMAINS), title=None),
@@ -3005,54 +3159,54 @@ def single_results(
     )
     st.caption("The maximum/partial/zero item colors describe points earned within each criterion; they are not official low/unclear/high risk-of-bias categories. PNG size: 1800 × 1950 px.")
 
-    download_cols = st.columns([1, 1, 1, 1, 1])
-    download_cols[0].download_button("Download PNG overview", png_bytes, f"{safe_name}_DARE-Arbo_overview.png", "image/png", use_container_width=True)
-    download_cols[1].download_button(
-        "Download CSV", csv_bytes, f"{safe_name}_DARE-Arbo.csv", "text/csv",
-        on_click=mark_assessment_archived, args=(revision,), use_container_width=True,
-    )
-    download_cols[2].download_button(
-        "Download JSON", json_bytes, f"{safe_name}_DARE-Arbo.json", "application/json",
-        on_click=mark_assessment_archived, args=(revision,), use_container_width=True,
-    )
-    download_cols[3].button(
-        "Save to Appraiser",
-        use_container_width=True,
-        disabled=not assessor_id,
-        on_click=save_assessment_to_appraiser,
-        args=(record, revision),
-        help=(
-            "Enter an Assessor ID before saving this audit-trailed assessment."
-            if not assessor_id
-            else "Save this study-virus-estimand assessment with its timing audit trail."
-        ),
-    )
-    download_cols[4].button(
-        "Reset assessment",
-        use_container_width=True,
-        on_click=request_new_assessment, args=("review",),
-        help="Start a fresh assessment. You’ll be warned if this version has not been saved or exported.",
-    )
-    if st.session_state.pop("assessor_saved_notice", False):
-        st.success("Assessment added to the in-session Appraiser registry.")
+    with review_actions:
+        st.subheader("Save or download")
+        st.caption("Saving keeps the record available in Assessor and Appraiser during this session. Download CSV or JSON for a copy that lasts beyond it.")
+        save_col, csv_col, json_col, png_col = st.columns(4)
+        save_col.button(
+            "Save assessment", key="save_assessment", type="primary", width="stretch",
+            icon=":material/save:", disabled=not assessor_id,
+            on_click=save_assessment_to_appraiser, args=(record, revision),
+            help="Enter an Assessor ID to save a copy in Assessor and Appraiser.",
+        )
+        csv_col.download_button(
+            "Download CSV", csv_bytes, f"{safe_name}_DARE-Arbo.csv", "text/csv",
+            on_click=mark_assessment_archived, args=(revision,), width="stretch",
+        )
+        json_col.download_button(
+            "Download JSON", json_bytes, f"{safe_name}_DARE-Arbo.json", "application/json",
+            on_click=mark_assessment_archived, args=(revision,), width="stretch",
+        )
+        png_col.download_button(
+            "Download PNG overview", png_bytes, f"{safe_name}_DARE-Arbo_overview.png", "image/png",
+            width="stretch", on_click="ignore",
+        )
+        if st.session_state.pop("assessor_saved_notice", False):
+            st.success("Assessment saved in this session. It is available under Saved assessments and in Appraiser.")
+        render_saved_assessments()
+        assessor_step_footer("review", previous=(2, len(DOMAINS) - 1))
+        st.button(
+            "Reset assessment", key="assessor_review_reset", on_click=request_new_assessment, args=("review",),
+            help="Start a fresh assessment. You’ll be warned if this version has not been saved or exported.",
+        )
     if st.session_state.get("assessor_refresh_stage") == "confirm":
         if st.session_state.get("assessor_refresh_origin") == "review":
-            refresh_notice = st.container()
+            refresh_notice = review_actions.container()
         with refresh_notice:
             if archived:
-                st.success("This version was saved to Appraiser or a CSV/JSON download was requested. You can now start a new assessment.")
+                st.success("This version was saved in this session or a CSV/JSON download was requested. You can now start a new assessment.")
             else:
                 st.warning(
                     "This version of the assessment has not been saved or exported. "
-                    "Save to Appraiser or download your assessment before refreshing. "
+                    "Save the assessment or download it before refreshing. "
                     "The PNG overview does not preserve the full record."
                 )
                 save_col, download_col = st.columns(2)
                 save_col.button(
-                    "Save draft to Appraiser", key="refresh_save_assessor_draft",
+                    "Save draft", key="refresh_save_assessor_draft",
                     disabled=not assessor_id, on_click=save_assessment_to_appraiser,
                     args=(record, revision), use_container_width=True,
-                    help="Enter an Assessor ID to save to Appraiser. You can download JSON without an ID.",
+                    help="Enter an Assessor ID to save in this session. You can download JSON without an ID.",
                 )
                 download_col.download_button(
                     "Download assessment JSON", json_bytes, f"{safe_name}_DARE-Arbo.json",
@@ -3131,17 +3285,12 @@ def assessor_page() -> None:
     )
     with st.container(key="assessor_workflow"):
         with st.container(key=f"assessor_workflow_run_{st.session_state['assessor_workflow_version']}"):
-            endpoint_tab, study_tab, appraisal_tab, review_tab = render_workflow_steps(
-                (
-                    "1 · Endpoint",
-                    "2 · Study & evidence",
-                    "3 · Domain appraisal",
-                    "4 · Review & export",
-                ),
-                ("flag", "description", "fact_check", "download"),
+            endpoint_tab, study_tab, appraisal_tab, review_tab = st.tabs(
+                ASSESSOR_STEP_TABS, key="assessor_step_tabs", on_change="rerun",
             )
     with endpoint_tab:
         endpoint_key, pathway, verification_design, synthesis_path_key = endpoint_controls()
+        assessor_step_footer("endpoint", following=(1,))
     with study_tab:
         _, metadata = document_intake(
             pathway, endpoint_key, verification_design, synthesis_path_key
@@ -3162,6 +3311,7 @@ def assessor_page() -> None:
                 preferred_candidate_id=preferred_candidate_id,
                 panel_key="assessor_paper_assistant",
             )
+        assessor_step_footer("study", previous=(0,), following=(2, 0))
     with appraisal_tab:
         scores, comments = assessment_form(pathway, endpoint_key)
     with review_tab:
@@ -3174,6 +3324,7 @@ def assessor_page() -> None:
             comments,
             refresh_notice,
         )
+    scroll_to_assessor_step()
 
 
 def import_records(uploaded_files: list[Any]) -> tuple[list[dict[str, Any]], list[str]]:

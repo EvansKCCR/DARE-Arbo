@@ -1,96 +1,53 @@
-# About DARE-Arbo Framework
-Design, Assay, and Reporting Evaluation for Arboviruses (DARE-Arbo) framework provides a structured approach for linking the epidemiological population, biological endpoint, assay pathway and estimand within a single appraisal framework. Its pilot evaluation demonstrates that systematic source-level discrepancy auditing can identify and resolve methodological ambiguities that conventional total scores may obscure. DARE-Arbo offers a scalable platform to improve transparency, comparability, and methodological harmonisation of arbovirus surveillance evidence, with particular relevance to African surveillance systems and evidence synthesis
+# DARE-Arbo appraisal tool
 
-# DARE-Arbo Assessor and Appraiser
+DARE-Arbo (Design, Assay, and Reporting Evaluation for Arboviruses) helps researchers, reviewers, and surveillance teams assess published estimates and plan studies that report interpretable outcomes. An assessment covers **one study–virus–estimand**: target population, biological endpoint, endpoint-defining assay, testing or verification population, numerator and denominator, and summary estimator.
 
-This directory contains one consolidated Streamlit application that operationalizes the audited DARE-Arbo framework for article-outcome appraisal and multi-study evidence synthesis.
+[Hosted appraisal tool](https://dare-arbo-tool.streamlit.app/) · [Project information](https://evanskccr.github.io/DARE-Arbo/)
 
-## What is implemented
+## Use the app
 
-- **Assessor:** one PDF and one study-virus-estimand at a time, with controlled target and sampling-frame classification, target-frame decision support, endpoint-first assay roles, all 12 DARE-Arbo criteria, audit comments, Assessor ID plus automatic UTC start/completion timing, page-aware evidence suggestions, endpoint-specific applicability, synthesis-tier classification, and PNG/CSV/JSON exports.
-- **Appraiser:** import completed Assessor outputs, preserve Assessor ID and timing audit fields, perform direct article-PDF appraisal through the shared Assessor/Appraiser document-intelligence layer, review separate study-virus-endpoint candidates before committing them, retain source excerpts/confidence/conflicts/user overrides, enter and manage studies in an editable batch grid, calculate endpoint-specific totals and domain scores, inspect a descriptive criterion heatmap, and export synthesis-ready tables.
-- **DARE-Arbo Paper Assistant:** ask constrained methodological questions about the active uploaded article and study-virus-endpoint, generate a DARE-Arbo-specific paper summary, inspect Q1–Q10 source evidence, surface conflicting counts, and open page-specific source previews without using web search, external literature, model background knowledge, or silent appraisal edits.
-- **DARE-Arbo Designer:** plan single or mixed endpoints, active/passive/hybrid surveillance, and single-virus or multiplex studies using the same target-frame, recruitment, assay-pathway, denominator, and reporting rules; download a flow PNG, JSON plan, and deterministic protocol-oriented study-design report.
-- **Framework reference:** item ranges, serologic/direct-detection applicability, endpoint definitions, tier rules, and interpretation guardrails.
-- **Comments and support:** every workspace page includes a non-persistent feedback form that opens a user-reviewed email draft addressed to `evansasamoahadu@gmail.com`.
-- **Reusable engines:** scoring, validation, classification, evidence-to-score mapping, and serialization remain separated from the Streamlit interface in `dare_arbo.py`; PDF reading, source localization, endpoint separation, structured evidence, conflict detection, confidence, and provenance are shared through `document_intelligence.py`.
+- **Assessor:** choose the endpoint and testing strategy, add study details, and appraise the applicable criteria. Enter evidence manually or start with draft suggestions from one text-based PDF. The **Next** and **Back** buttons move between steps and domains without clearing answers. In **Review & export**, check the responses and comments, then save to the shared Assessor/Appraiser session registry or download CSV, JSON, or a PNG overview. Saving requires an Assessor ID; downloads do not.
+- **Appraiser:** import Assessor records, use the in-session registry, edit batch rows, or review PDF-derived candidates before adding them to a batch. A main article and optional supplements can support separate virus–endpoint candidates. Review contradictions and missing fields before synthesis.
+- **Paper Assistant:** ask about the active uploaded article and endpoint. Answers are grounded in document excerpts with page references where available. The assistant does not search the web or edit scores.
+- **Designer:** plan single or mixed endpoints, active/passive/hybrid surveillance, and single-virus or multiplex studies. Download the study flow PNG, JSON plan, or study-design report PDF.
+- **Framework and About:** open **More workspaces** for criterion guidance and app information. In **Settings**, choose a workspace background; the default palette is soft blue and white. Presentation colors for the downloadable overview are separate.
 
-## Shared PDF document intelligence
+Saved assessments and the active draft stay in the browser session. Starting a new assessment clears the draft, not saved registry rows. Download **CSV or JSON** to keep the complete record after the session ends. The PNG is a summary, not a full backup.
 
-The Assessor compatibility function `extract_pdf_text()` and the Appraiser direct-PDF workflow now use the same reader in `document_intelligence.py`. The Appraiser parses a main article plus optional supplements once, then constructs separate candidate records for each detected virus and biological endpoint. It preserves three distinct layers: source evidence, DARE-Arbo interpretation, and draft appraisal score.
+## Interpret the results
 
-Every extracted field retains its original value, normalized value, evidence excerpt, document/page/section location, confidence, inference level, conflicts, extraction engine/version, source hash, rule version, and any later reviewer override. Missing evidence is represented as unresolved rather than as an affirmative negative. A reviewer must select an endpoint and may accept, edit, or mark fields unresolved before adding an editable batch draft. The complete evidence and provenance model can be downloaded as JSON.
+Scores are continuous; the app does not assign official low, unclear, or high risk-of-bias categories. Q10 applies to prior-exposure/binding-antibody seroprevalence, IgM, and NS1 (maximum 19). Other implemented endpoint categories record Q10 as not applicable (maximum 18). Designer planning coverage indicates documentation completeness, not study quality.
 
-The parser uses pypdf for page text and local pdfplumber geometry for ruled tables. It preserves table captions, row labels and count-column headers. A reported n/N or a labelled positive count paired with its tested denominator may support extraction. Percentages alone, unclear multi-level headers, and unlinked counts are not reconstructed. The Paper Assistant shows the document, page, table, and data row when available. Layout failures fall back to narrative text with a warning.
+PDF extraction is a draft aid. Confirm the source text, table labels, virus, endpoint, and counts. A screening or verification subset is not automatically a population prevalence estimate. Percentages alone and ambiguous counts are not sufficient to reconstruct an observed result. Image-only PDFs generally need OCR before upload; complex tables may still need manual review.
 
-The parser distinguishes planned confirmation from completed verification and does not interpret “not all” as full coverage. Observed outcome counts are linked to the virus and assay endpoint before being proposed. For staged records, screening and verification counts are separate from the outcome among retested samples; a retesting fraction or a validation-subset result is not a population prevalence. Conflicting pairs are shown with sources and are not resolved automatically. Borderless, complex merged-header and image-only tables may still require manual review. No model downloads, credentials, or external document services are needed.
+Uploaded PDFs are processed on the app server for the active session; there is no intentional app-side document archive or external document-analysis API. Only process material you are allowed to use. Do not upload confidential or identifiable participant records to the public instance. See the [project privacy policy](https://evanskccr.github.io/DARE-Arbo/privacy.html).
 
-## DARE-Arbo Paper Assistant
+## Local setup and tests
 
-`paper_assistant.py` implements a deterministic, document-only retrieval and answer service over the canonical `DocumentEvidenceModel`. It does not call an LLM, the OpenAI API, the web, PubMed, Crossref, an external vector database, or another paper corpus. Consequently, no API key or third-party PDF transmission is required.
+Use Python 3.11 or a compatible newer version. From this directory, in an activated virtual environment:
 
-The assistant first classifies question scope, maps in-scope questions to DARE-Arbo concepts, searches section-aware page chunks from the current PDF bundle, enforces the active virus/endpoint boundary, and returns a concise finding with source excerpts, document/page/section locations, DARE-Arbo relevance and evidence confidence. Prompt-like text embedded in a PDF is treated as untrusted source content and cannot alter assistant behavior. Questions requiring external knowledge are refused with a document-specific alternative.
-
-Conversation records are stored only in the current Streamlit session and keyed by the complete PDF bundle fingerprint plus endpoint candidate. Replacing the main PDF or a supplement, or switching endpoints, uses a different evidence and conversation context. Stored observability data includes the question, classified intent, retrieved source citations, answer, confidence, bundle ID, endpoint candidate and assistant version—never hidden reasoning. Clicking a source opens the canonical extracted-text preview for that document page. Where available, the Appraiser shows its current draft rationale separately from the assistant’s paper evidence. The assistant may flag a potential update, but the reviewer must make any change through the existing review controls.
-
-## Expert scientific workspace interface
-
-The Streamlit interface opens on a dashboard and uses a responsive top navigation bar. Icon-labelled workspace tabs highlight the current page, and **More workspaces** opens Framework and About. The rule engine and export schemas are unchanged:
-
-- **Dashboard:** entry cards for Assessor, Appraiser, and Designer, with in-session draft and registry indicators plus links to Framework and support.
-- **Assess:** Assessor and Appraiser are adjacent navigation destinations. Assessor uses directly navigable Endpoint, Study & evidence, Domain appraisal, and Review & export stages. Appraiser uses Import & registry, Rapid batch entry, and Results & exports stages.
-- **Design:** the Designer retains one protocol state while linking Objective, Planning pillars, and Review & downloads.
-- **Reference:** the Framework page presents endpoint applicability, criterion ranges, synthesis paths, and interpretation guardrails as read-only reference material.
-- **System:** About & deployment retains the full DARE-Arbo banner and deployment/privacy guidance.
-
-Working pages use a compact header and context strip for Study, Virus, Endpoint, Pathway, and Status. The full brand banner is reserved for About. Shared interface functions in `streamlit_app.py` render headers, context, workflow navigation, endpoint summaries, assay pathways, criteria, analysis-unit tables, readiness, status badges, and review summaries. Scientific definitions and scoring decisions remain in `dare_arbo.py`.
-
-
-DARE-Arbo totals are continuous methodological-quality scores. The application does not invent low/moderate/high bands. Q10 applies to prior-exposure / antibody-seroprevalence, IgM, and NS1 endpoints, producing an applicable maximum of 19. Mixed/inseparable serology, neutralizing-antibody prevalence, confirmed direct detection, assay-performance, and other explicitly defined endpoints record Q10 as N/A and have an applicable maximum of 18.
-
-## Run locally
-
-From this directory:
-
-```powershell
+```bash
 python -m pip install -r requirements.txt
-streamlit run streamlit_app.py
+python -m streamlit run streamlit_app.py
 ```
 
-The legacy entry points `risk_bias_assesor.py` and `risk_of_bias_scoring.py` now open the same consolidated application.
+For the regression suite:
 
-## Streamlit Cloud deployment
-
-Deploy `quality_appraisal/streamlit_app.py` and keep `quality_appraisal/dare_arbo.py` in the same repository directory. These two files form a versioned interface/core pair and must be committed and deployed together. After updating either file, reboot the Streamlit Cloud app so its Python process cannot retain an older imported core module. The current compatible core API is `2026.09.11.1`; a mismatched deployment now shows an explicit synchronization message instead of an opaque import failure.
-
-## Designer report architecture
-
-The Designer report keeps planning logic and presentation separate:
-
-1. `evaluate_study_design_plan()` applies the existing Designer rules and constructs stream-virus-endpoint units.
-2. `build_designer_report_model()` normalizes the completed session into a deterministic, JSON-serializable report model, assigns assay roles from each estimand, validates estimator readiness, and creates specific planning priorities.
-3. `generate_designer_narrative()` produces controlled protocol-oriented prose without an LLM or external report service.
-4. `render_designer_report_pdf()` renders the model with the existing ReportLab stack; `render_surveillance_design_report_pdf()` remains the compatibility entry point used by the Streamlit page.
-
-Planning coverage in this report is a documentation-completeness indicator. It is not a risk-of-bias, methodological-validity, or study-quality score.
-
-## Test the rule engine
-
-```powershell
+```bash
+python -m pip install -r requirements-dev.txt
 python -m unittest discover -s tests -v
 ```
 
-## PDF behavior and privacy
+The workspace uses Streamlit 1.55 or later for the Assessor step buttons. Its runtime requirements also include the PDF parser, table extraction, PNG rendering, and ReportLab for Designer PDFs.
 
-The Assessor keeps the current draft in the open Streamlit session when you switch workspaces. Use **Open Appraiser** and **Back to Assessor** to move between the pages. **Refresh / start new assessment** (or **Reset assessment** in Review & export) clears only the current Assessor draft, including its retained PDF. If the current version has not been saved to Appraiser or exported as CSV/JSON, the app offers save, download, keep editing, or explicitly discard. A PNG is an overview, not a full backup. Saved Appraiser records and the batch grid are not cleared. Use an export for durable storage outside the active session.
+## Prepare a deployment
 
-The app follows the user’s native Streamlit theme (System, Light, or Dark, under the app menu → Settings). The workspace toolbar’s **Settings** menu, available in every workspace, offers an optional custom workspace background under Appearance. Presentation colors for downloaded overviews are separate.
+1. Use `quality_appraisal/streamlit_app.py` as the Streamlit entry point in the deployment repository. Release the interface, scoring core, document reader, Paper Assistant, dependencies, and public assets together. Use the [Streamlit file organization guide](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/file-organization) when placing `.streamlit/config.toml` and the dependency file.
+2. Use only release-approved documents and assets; exclude private PDFs, assessment outputs, credentials, and local caches.
+3. Smoke-test the published release in a fresh session: switch workspaces, use Assessor **Next** and **Back**, review and save, download CSV/JSON/PNG, load a saved record into Appraiser, and download a Designer PDF.
 
-Uploaded PDFs are processed in memory and are not persisted by the app. Text-based PDFs work directly. Image-only/scanned articles require OCR before upload. Evidence suggestions use explicit, local rules and page-aware text matches; they are drafts that reviewers must verify against the article, tables, supplements, and stated target population.
+Implementation: [interface](streamlit_app.py), [scoring and exports](dare_arbo.py), [document intelligence](document_intelligence.py), and [Paper Assistant](paper_assistant.py).
 
-## Primary framework sources in this directory
+Framework sources: [application principles](DARE-Arbo_application_principle.docx), [design library](DARE_Arbo_Design_library.xlsx), and [assessment workbook](DARE_Arbo_workbook.xlsx). Related protocol: [Adu et al. (2026)](https://doi.org/10.1186/s13643-025-02879-z).
 
-- `DARE_Arbo_Design_library.xlsx` - 2026-09-10 controlled target, frame, recruitment, Q1/Q3/Q4, matrix, and worked-example library.
-- `DARE-Arbo_application_principle.docx` - endpoint-first assay roles, measurement pathways, confirmation coverage, and Q1-Q10 application rules.
-- `DARE_Arbo_workbook.xlsx` - legacy audited study-level scoring structure and examples retained for compatibility.
-- `DARE-Arbo_manuscript.docx` - framework rationale and methods description.
+For questions or feedback, [email the DARE-Arbo team](mailto:evansasamoahadu@gmail.com).
