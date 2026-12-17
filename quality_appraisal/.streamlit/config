@@ -3,3 +3,16 @@ maxUploadSize = 100
 
 [browser]
 gatherUsageStats = false
+
+[theme]
+base = "light"
+primaryColor = "#245E8F"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F7FAFE"
+textColor = "#213C56"
+
+[theme.dark]
+primaryColor = "#95CAEF"
+backgroundColor = "#172638"
+secondaryBackgroundColor = "#203348"
+textColor = "#E7EFF8"
