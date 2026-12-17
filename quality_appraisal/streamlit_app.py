@@ -538,10 +538,13 @@ def render_review_summary(result: dict[str, Any]) -> None:
 
 
 WORKSPACE_PALETTE = {
-    "page-bg": ("#EEF5FC", "#101B29"),
+    # White-backed blue wash: soften the page without reducing text or card opacity.
+    "page-bg": ("#F7FAFE", "#101B29"),
     "surface": ("#FFFFFF", "#172638"),
     "surface-alt": ("#F6F9FD", "#203348"),
     "tint-blue": ("#E6F0FC", "#253D56"),
+    "wash-blue": ("#F1F6FD", "#253D56"),
+    "dashboard-dot": ("rgba(40, 106, 158, .11)", "rgba(149, 202, 239, .22)"),
     "tab-track": ("#EDF4FC", "#152639"),
     "ink": ("#213C56", "#E7EFF8"),
     "muted": ("#486078", "#B2C5DA"),
@@ -655,7 +658,7 @@ def configure_page() -> None:
         }
         .st-key-workspace_top_nav { background: var(--dare-surface); }
         .st-key-workspace_toolbar {
-          background: var(--dare-tint-blue);
+          background: var(--dare-wash-blue);
         }
         .st-key-workspace_top_nav [data-testid="stHorizontalBlock"],
         .st-key-workspace_toolbar [data-testid="stHorizontalBlock"] {
@@ -774,8 +777,8 @@ def configure_page() -> None:
           border-radius: 24px;
           background:
             linear-gradient(98deg, var(--dare-surface) 12%, transparent 87%),
-            radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--dare-accent) 22%, transparent) 1px, transparent 0) 0 0 / 18px 18px,
-            var(--dare-tint-blue);
+            radial-gradient(circle at 1px 1px, var(--dare-dashboard-dot) 1px, transparent 0) 0 0 / 18px 18px,
+            var(--dare-wash-blue);
           box-shadow: var(--dare-shadow);
         }
         .dare-dashboard-intro h1 {
@@ -819,7 +822,7 @@ def configure_page() -> None:
           padding: 0;
           border: 0;
         }
-        .dare-dashboard-picker-note { padding: .78rem .85rem; border-radius: 11px; background: var(--dare-tint-blue); }
+        .dare-dashboard-picker-note { padding: .78rem .85rem; border-radius: 11px; background: var(--dare-wash-blue); }
         .dare-dashboard-picker-note p { margin: .26rem 0 0; font-size: .88rem; }
         .dare-dashboard-picker-note h3 { font-size: 1.12rem; }
         .st-key-dashboard_picker button:focus-visible, .st-key-dashboard_workspace_cards button:focus-visible,
@@ -905,7 +908,7 @@ def configure_page() -> None:
           padding: .9rem 1.1rem;
           margin: 0 0 .72rem;
           color: var(--dare-heading);
-          background: linear-gradient(115deg, var(--dare-surface), var(--dare-tint-blue));
+          background: linear-gradient(115deg, var(--dare-surface), var(--dare-wash-blue));
           border: 1px solid var(--dare-border);
           border-radius: 13px;
           border-left: 4px solid var(--dare-accent);
@@ -1047,7 +1050,7 @@ def configure_page() -> None:
         .dare-endpoint-summary {
           padding: .95rem 1rem;
           margin: .2rem 0 .8rem;
-          background: linear-gradient(135deg, var(--dare-surface), var(--dare-tint-blue));
+          background: linear-gradient(135deg, var(--dare-surface), var(--dare-wash-blue));
           border: 1px solid var(--dare-border);
           border-left: 5px solid var(--dare-action-bg);
           border-radius: 12px;
