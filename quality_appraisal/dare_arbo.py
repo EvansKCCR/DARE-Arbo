@@ -15,7 +15,7 @@ import re
 from typing import Any, BinaryIO, Iterable, Mapping
 
 
-CORE_API_VERSION = "2026.09.11.1"
+CORE_API_VERSION = "2026.12.17.1"
 DESIGNER_REPORT_VERSION = "2026.09.11.1"
 
 GUIDE_VERSION = (
@@ -657,21 +657,24 @@ def criterion_is_applicable(
     return True
 
 
-def applicable_maximum(pathway: str, endpoint_key: str | None = None) -> int:
+def applicable_maximum(
+    pathway: str, endpoint_key: str | None = None, *, criteria: Iterable[Criterion] = CRITERIA,
+) -> int:
     if pathway not in {"serologic", "direct_detection"}:
         raise ValueError(f"Unknown measurement pathway: {pathway}")
     return sum(
         criterion.maximum
-        for criterion in CRITERIA
+        for criterion in criteria
         if criterion_is_applicable(criterion.code, pathway, endpoint_key)
     )
 
 
 def validate_scores(
-    scores: Mapping[str, Any], pathway: str, endpoint_key: str | None = None
+    scores: Mapping[str, Any], pathway: str, endpoint_key: str | None = None,
+    *, criteria: Iterable[Criterion] = CRITERIA,
 ) -> list[str]:
     problems: list[str] = []
-    for criterion in CRITERIA:
+    for criterion in criteria:
         value = scores.get(criterion.code)
         if not criterion_is_applicable(criterion.code, pathway, endpoint_key):
             if value not in (None, "", "N/A", "NA"):
@@ -695,11 +698,13 @@ def validate_scores(
 
 
 def score_assessment(
-    scores: Mapping[str, Any], pathway: str, endpoint_key: str | None = None
+    scores: Mapping[str, Any], pathway: str, endpoint_key: str | None = None,
+    *, criteria: Iterable[Criterion] = CRITERIA,
 ) -> dict[str, Any]:
     """Calculate endpoint-specific item, domain, and total scores."""
+    criteria = tuple(criteria)
     normalized: dict[str, int | None] = {}
-    for criterion in CRITERIA:
+    for criterion in criteria:
         if not criterion_is_applicable(criterion.code, pathway, endpoint_key):
             normalized[criterion.code] = None
             continue
@@ -716,10 +721,10 @@ def score_assessment(
                 normalized[criterion.code] = None
 
     domain_results: dict[str, dict[str, int]] = {}
-    for domain in DOMAINS:
+    for domain in dict.fromkeys((*DOMAINS, *(item.domain for item in criteria))):
         domain_items = [
             criterion
-            for criterion in CRITERIA
+            for criterion in criteria
             if criterion.domain == domain
             and criterion_is_applicable(criterion.code, pathway, endpoint_key)
         ]
@@ -730,11 +735,11 @@ def score_assessment(
             "items": len(domain_items),
         }
 
-    maximum = applicable_maximum(pathway, endpoint_key)
+    maximum = applicable_maximum(pathway, endpoint_key, criteria=criteria)
     scored_count = sum(value is not None for value in normalized.values())
     applicable_count = sum(
         criterion_is_applicable(criterion.code, pathway, endpoint_key)
-        for criterion in CRITERIA
+        for criterion in criteria
     )
     total = sum(value or 0 for value in normalized.values())
     return {
@@ -745,8 +750,8 @@ def score_assessment(
         "percentage": (100 * total / maximum) if maximum else 0.0,
         "scored_count": scored_count,
         "applicable_count": applicable_count,
-        "complete": scored_count == applicable_count,
-        "validation": validate_scores(scores, pathway, endpoint_key),
+        "complete": applicable_count > 0 and scored_count == applicable_count,
+        "validation": validate_scores(scores, pathway, endpoint_key, criteria=criteria),
     }
 
 
@@ -4604,6 +4609,7 @@ def build_export_record(
     comments: Mapping[str, str],
     pathway: str,
     classification: Mapping[str, str],
+    *, custom_criteria: Iterable[Criterion] | None = None,
 ) -> dict[str, Any]:
     endpoint_key = str(metadata.get("endpoint_key") or "")
     if not endpoint_key:
@@ -4614,7 +4620,9 @@ def build_export_record(
         )
     if endpoint_key not in ENDPOINTS_BY_KEY:
         endpoint_key = "other"
-    result = score_assessment(scores, pathway, endpoint_key)
+    criteria = CRITERIA if custom_criteria is None else tuple(custom_criteria)
+    result = score_assessment(scores, pathway, endpoint_key, criteria=criteria)
+    score_prefix = "dare" if custom_criteria is None else "custom"
     synthesis_path_key = str(metadata.get("synthesis_path_key") or "")
     synthesis_path = SYNTHESIS_PATHS_BY_KEY.get(synthesis_path_key)
     path_profile = assay_path_profile(synthesis_path_key) if synthesis_path else {}
@@ -4675,9 +4683,9 @@ def build_export_record(
         "target_frame_alignment_status": target_frame_alignment["status"],
         "target_frame_alignment_rationale": target_frame_alignment["rationale"],
         "measurement_pathway": pathway,
-        "dare_total": result["total"],
-        "dare_applicable_maximum": result["maximum"],
-        "dare_complete": result["complete"],
+        f"{score_prefix}_total": result["total"],
+        f"{score_prefix}_applicable_maximum": result["maximum"],
+        f"{score_prefix}_complete": result["complete"],
         "endpoint_classification": effective_classification.get("endpoint", ""),
         "selected_synthesis_tier": synthesis_path.summary_estimator if synthesis_path else classification.get("tier", ""),
         "synthesis_tier": count_audit["effective_tier"] if synthesis_path else effective_classification.get("tier", ""),
@@ -4718,7 +4726,7 @@ def build_export_record(
         key = re.sub(r"[^a-z0-9]+", "_", domain.lower()).strip("_")
         record[f"domain_{key}_score"] = values["score"]
         record[f"domain_{key}_maximum"] = values["maximum"]
-    for criterion in CRITERIA:
+    for criterion in criteria:
         record[f"{criterion.code}_score"] = result["scores"][criterion.code]
         record[f"{criterion.code}_comment"] = comments.get(criterion.code, "")
     return record

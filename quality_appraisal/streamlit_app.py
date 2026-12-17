@@ -22,7 +22,7 @@ import pandas as pd
 from PIL import Image
 import streamlit as st
 
-EXPECTED_CORE_API_VERSION = "2026.09.11.1"
+EXPECTED_CORE_API_VERSION = "2026.12.17.1"
 try:
     from dare_arbo import CORE_API_VERSION
 except ImportError:
@@ -91,6 +91,7 @@ from paper_assistant import (
     suggested_questions as paper_suggested_questions,
     summarize_paper,
 )
+from custom_appraisal_ui import render_custom_appraisal
 
 
 APP_DIR = Path(__file__).resolve().parent
@@ -696,7 +697,6 @@ def configure_page() -> None:
           font-size: 21px;
           line-height: 1;
         }
-        .dare-workspace-icon svg { width: 21px; height: 21px; }
         .dare-top-brand strong {
           color: var(--dare-heading);
           font-size: 1.04rem;
@@ -768,38 +768,108 @@ def configure_page() -> None:
           background: var(--dare-tint-blue);
           color: var(--dare-heading-secondary);
         }
-        .dare-dashboard-hero {
-          display: flex;
-          align-items: flex-start;
-          justify-content: space-between;
-          gap: 1.25rem;
-          padding: clamp(1.25rem, 3.5vw, 2.8rem);
-          background: linear-gradient(115deg, var(--dare-surface), var(--dare-tint-blue));
+        .st-key-dashboard_hero {
+          padding: clamp(1rem, 2.8vw, 2.35rem);
           border: 1px solid var(--dare-border);
-          border-radius: 20px;
-        }
-        .dare-dashboard-hero h1 { max-width: 24ch; margin: .25rem 0 .65rem; }
-        .dare-dashboard-hero p { max-width: 62ch; margin: 0; }
-        .dare-dashboard-hero .dare-eyebrow { color: var(--dare-accent-text); }
-        .dare-dashboard-card {
-          display: flex;
-          flex-direction: column;
-          gap: .55rem;
-          min-height: 226px;
-          padding: 1.12rem;
-          background: var(--dare-surface);
-          border: 1px solid var(--dare-border);
-          border-radius: var(--dare-radius);
+          border-radius: 24px;
+          background:
+            linear-gradient(98deg, var(--dare-surface) 12%, transparent 87%),
+            radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--dare-accent) 22%, transparent) 1px, transparent 0) 0 0 / 18px 18px,
+            var(--dare-tint-blue);
           box-shadow: var(--dare-shadow);
         }
-        .dare-dashboard-card h3 {
+        .dare-dashboard-intro h1 {
+          max-width: 19ch;
+          margin: .4rem 0 .65rem;
+          padding: 0;
+          font-size: clamp(1.98rem, 3.9vw, 3.45rem);
+          line-height: 1.07;
+          letter-spacing: -.04em;
+          text-wrap: balance;
+        }
+        .dare-dashboard-intro p { max-width: 55ch; margin: 0; color: var(--dare-heading-secondary); }
+        .dare-dashboard-intro .dare-eyebrow, .dare-dashboard-picker-note .dare-kicker { color: var(--dare-accent-text); }
+        .dare-dashboard-logos { display: flex; align-items: center; gap: .55rem; margin-top: 1.05rem; }
+        .dare-dashboard-logos img { width: 43px; height: 43px; object-fit: contain; border-radius: 8px; background: #fff; }
+        .dare-dashboard-keywords, .dare-dashboard-formats {
+          display: flex;
+          flex-wrap: wrap;
+          gap: .35rem;
+          margin: .85rem 0 0;
+        }
+        .dare-dashboard-keywords span, .dare-dashboard-formats span {
+          background: var(--dare-surface-alt);
+          border: 1px solid var(--dare-border);
+          color: var(--dare-heading-secondary);
+          padding: .23rem .51rem;
+          border-radius: 999px;
+          font-size: .74rem;
+          font-weight: 650;
+        }
+        .st-key-dashboard_picker, [class*="st-key-dashboard_card_"] {
+          min-width: 0;
+          padding: clamp(.8rem, 1.5vw, 1.16rem);
+          border: 1px solid var(--dare-border);
+          border-radius: 16px;
+          background: var(--dare-surface);
+          box-shadow: var(--dare-shadow);
+        }
+        .st-key-dashboard_picker h2, .st-key-dashboard_picker h3 {
+          margin: 0;
+          padding: 0;
+          border: 0;
+        }
+        .dare-dashboard-picker-note { padding: .78rem .85rem; border-radius: 11px; background: var(--dare-tint-blue); }
+        .dare-dashboard-picker-note p { margin: .26rem 0 0; font-size: .88rem; }
+        .dare-dashboard-picker-note h3 { font-size: 1.12rem; }
+        .st-key-dashboard_picker button:focus-visible, .st-key-dashboard_workspace_cards button:focus-visible,
+        .st-key-dashboard_session button:focus-visible {
+          outline: 2px solid var(--dare-focus);
+          outline-offset: 2px;
+        }
+        [class*="st-key-dashboard_card_"] { transition: border-color .16s, box-shadow .16s; }
+        [class*="st-key-dashboard_card_"]:is(:hover, :focus-within) {
+          border-color: var(--dare-accent);
+          box-shadow: 0 9px 24px rgba(24, 68, 100, .13);
+        }
+        .dare-dashboard-card-body {
+          display: flex;
+          flex-direction: column;
+          gap: .43rem;
+          min-height: 192px;
+        }
+        .dare-dashboard-card-body h3 {
           margin: 0 !important;
           padding: 0 !important;
           border: 0 !important;
         }
-        .dare-dashboard-card p { margin: 0; font-size: .9rem; }
-        .dare-dashboard-card .dare-status { margin-top: auto; }
-        .dare-dashboard-card .dare-kicker { color: var(--dare-accent-text); }
+        .dare-dashboard-card-body p { margin: 0; font-size: .9rem; }
+        .dare-dashboard-card-top { display: flex; justify-content: space-between; align-items: flex-start; gap: .45rem; }
+        .dare-dashboard-card-top .dare-status { text-align: center; }
+        .dare-dashboard-card-body .dare-kicker { color: var(--dare-accent-text); }
+        .dare-dashboard-formats { margin: auto 0 0; padding-top: .25rem; }
+        .st-key-dashboard_card_appraiser .dare-workspace-icon { background: light-dark(#E4F2F0, #1C3D40); color: light-dark(#1B6262, #A9E7E0); }
+        .st-key-dashboard_card_designer .dare-workspace-icon { background: light-dark(#EFECFA, #322B4C); color: light-dark(#574381, #E1D5FC); }
+        .st-key-dashboard_session {
+          padding: clamp(.85rem, 2vw, 1.3rem);
+          background: var(--dare-surface-alt);
+          border: 1px solid var(--dare-border);
+          border-radius: 16px;
+        }
+        .st-key-dashboard_session h2 { margin: 0; padding: 0; border: 0; }
+        .dare-dashboard-session-item {
+          height: 100%;
+          min-height: 120px;
+          padding: .72rem .85rem;
+          background: var(--dare-surface);
+          border: 1px solid var(--dare-border);
+          border-radius: 12px;
+        }
+        .dare-dashboard-session-item h3 { margin: 0; padding: 0; border: 0; font-size: .94rem; }
+        .dare-dashboard-session-item p { margin: .18rem 0 0; color: var(--dare-muted); font-size: .8rem; }
+        .dare-dashboard-session-value { color: var(--dare-heading); font-weight: 800; font-size: 1.4rem; font-variant-numeric: tabular-nums; }
+        .dare-dashboard-progress { margin-top: .35rem; background: var(--dare-tint-blue); height: 7px; border-radius: 999px; overflow: hidden; }
+        .dare-dashboard-progress span { display: block; height: 100%; background: var(--dare-accent); border-radius: inherit; }
         .dare-hero {
           position: relative;
           overflow: hidden;
@@ -1362,8 +1432,18 @@ def configure_page() -> None:
           .st-key-workspace_top_nav [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:last-child {
             grid-column: 1 / -1;
           }
-          .dare-dashboard-card { min-height: 0; }
-          .dare-dashboard-hero { flex-wrap: wrap; }
+          .st-key-dashboard_hero [data-testid="stHorizontalBlock"],
+          .st-key-dashboard_workspace_cards [data-testid="stHorizontalBlock"] {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr);
+            gap: .9rem;
+          }
+          .st-key-dashboard_hero [data-testid="stColumn"],
+          .st-key-dashboard_workspace_cards [data-testid="stColumn"] {
+            width: 100% !important;
+            min-width: 0 !important;
+          }
+          .dare-dashboard-card-body { min-height: 0; }
           .dare-hero { padding: 0; border-radius: 12px; }
           .dare-hero > img { display: none; }
           .dare-mobile-brand {
@@ -1625,6 +1705,7 @@ TOP_WORKSPACES = {
     "Assessor": "Assessor",
     "Appraiser": "Appraiser",
     "DARE-Arbo Designer": "Designer",
+    "Custom appraisal": "Custom appraisal",
     "Framework": "Framework",
     "About & deployment": "About",
 }
@@ -1634,24 +1715,10 @@ WORKSPACE_NAV = {
     "Assessor": ("assessor", "fact_check"),
     "Appraiser": ("appraiser", "table_chart"),
     "DARE-Arbo Designer": ("designer", "schema"),
+    "Custom appraisal": ("custom", "edit_note"),
     "Framework": ("framework", "menu_book"),
     "About & deployment": ("about", "info"),
 }
-WORKSPACE_ICON_PATHS = {
-    "Dashboard": "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
-    "Assessor": "M6 3h12a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z M8 12l2.5 2.5L16 9 M8 17h8",
-    "Appraiser": "M3 5h18v14H3z M3 10h18 M9 10v9 M15 10v9",
-    "DARE-Arbo Designer": "M9 3h6v5H9z M3 16h6v5H3z M15 16h6v5h-6z M12 8v4 M6 16v-4h12v4",
-    "Framework": "M12 6c-3-2-6-2-9-1v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1zm0 0v14",
-    "About & deployment": "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z M12 11v5 M12 8h.01",
-}
-
-def workspace_icon(page: str) -> str:
-    return (
-        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" '
-        'stroke-linecap="round" stroke-linejoin="round" focusable="false" aria-hidden="true">'
-        f'<path d="{WORKSPACE_ICON_PATHS[page]}"/></svg>'
-    )
 
 
 def shell_icon(page: str) -> str:
@@ -1719,84 +1786,178 @@ def top_navigation() -> str:
     return page
 
 
-def dashboard_page() -> None:
-    st.markdown(
-        f"""
-        <section class="dare-dashboard-hero" aria-labelledby="dare-dashboard-title">
-          <div>
-            <div class="dare-eyebrow">DARE-Arbo · Dashboard</div>
-            <h1 id="dare-dashboard-title">Arbovirus evidence, from study design to synthesis</h1>
-            <p>Appraise one study outcome, compare assessment records, or plan a surveillance study.</p>
-          </div>
-          <div class="dare-workspace-header__logos">{workspace_logo_images()}</div>
-        </section>
-        """,
-        unsafe_allow_html=True,
-    )
-    st.subheader("Workspaces")
+DASHBOARD_GOALS = {
+    "Assess": (
+        "Assessor",
+        "Assess one study outcome",
+        "Review one study–virus–estimand, check PDF evidence or enter it manually, then record your judgments.",
+        ("CSV", "JSON", "PNG overview"),
+    ),
+    "Compare": (
+        "Appraiser",
+        "Compare a group of assessments",
+        "Load saved or imported assessments, review rows in a batch, and export an evidence-synthesis table.",
+        ("Batch entry", "Domain scores", "Synthesis tables"),
+    ),
+    "Design": (
+        "DARE-Arbo Designer",
+        "Plan a surveillance study",
+        "Map the target population, testing pathway, and reporting plan for one or more surveillance endpoints.",
+        ("Flow diagram", "JSON plan", "PDF report"),
+    ),
+}
+
+
+def dashboard_session_data() -> tuple[bool, int, int, int]:
+    """Summarize saved session state without changing or displaying individual answers."""
     snapshot = st.session_state.get("assessor_draft_snapshot", {})
+    endpoint = ENDPOINTS_BY_KEY.get(snapshot.get("endpoint_selector"), ENDPOINTS[0])
+    scores = {item.code: snapshot.get(f"score_{item.code}") for item in CRITERIA}
+    result = score_assessment(scores, endpoint.default_pathway, endpoint.key)
     has_draft = bool(
         st.session_state.get("assessor_source_pdf")
+        or endpoint.key != ENDPOINTS[0].key
+        or snapshot.get("synthesis_path_selector") not in (None, "", "serology_apparent")
         or any(
             value is not None and value != ""
             for key, value in snapshot.items()
-            if key in {"study_id", "citation", "virus", "target_population"}
+            if key in {
+                "assessor_id", "study_id", "citation", "virus", "target_population",
+                "primary_assay_choice", "sampling_frame_description",
+            }
             or key.startswith(("score_", "comment_", "path_count_"))
         )
     )
-    registry_size = len(st.session_state["registry"])
-    workspace_cards = [
-        (
-            "01 · Assess",
-            "Assessor",
-            "Extract PDF evidence, define the endpoint pathway, score 12 criteria, and export an auditable record.",
-            "Resume Assessor" if has_draft else "Open Assessor",
-            ("Draft in this session", "warning") if has_draft else ("Single-study workspace", "neutral"),
-        ),
-        (
-            "02 · Appraise",
-            "Appraiser",
-            "Import Assessor records, manage rapid batch rows, inspect domain patterns, and export synthesis tables.",
-            "Open Appraiser",
-            (f"{registry_size} saved in this session", "info"),
-        ),
-        (
-            "03 · Design",
-            "DARE-Arbo Designer",
-            "Balance population coverage, assay architecture, estimator-ready counts, and reproducible reporting.",
-            "Open Designer",
-            ("Surveillance planning workspace", "success"),
-        ),
-    ]
-    columns = st.columns(3)
-    for column, (step, page, description, button_label, badge) in zip(columns, workspace_cards):
-        with column:
-            st.markdown(
+    return has_draft, result["scored_count"], result["applicable_count"], len(st.session_state["registry"])
+
+
+def render_dashboard_session(has_draft: bool, scored: int, applicable: int, saved: int) -> None:
+    percentage = round(100 * scored / applicable) if applicable else 0
+    draft_text = f"{scored} of {applicable} items scored" if has_draft else "No assessment started"
+    progress = (
+        f'<div class="dare-dashboard-progress" role="progressbar" aria-label="Assessor criteria scored" '
+        f'aria-valuenow="{scored}" aria-valuemin="0" aria-valuemax="{applicable}">'
+        f'<span style="width:{percentage}%"></span></div>'
+    ) if has_draft and applicable else ""
+    draft_note = "Continue your current assessment." if has_draft else "Start in Assessor to track progress here."
+    saved_note = "Available to load in Appraiser." if saved else "Save from Assessor or import records in Appraiser."
+    with st.container(key="dashboard_session"):
+        st.subheader("This session")
+        draft_col, registry_col = st.columns(2)
+        with draft_col:
+            st.html(
+                f'<section class="dare-dashboard-session-item"><h3>Assessor progress</h3>'
+                f'<div class="dare-dashboard-session-value">{draft_text}</div>{progress}<p>{draft_note}</p></section>'
+            )
+            if has_draft:
+                st.button(
+                    "Resume current assessment", key="dashboard_session_assessor", icon=":material/arrow_forward:",
+                    type="tertiary", on_click=navigate_to_workspace, args=("Assessor",),
+                )
+        with registry_col:
+            st.html(
+                f'<section class="dare-dashboard-session-item"><h3>Saved assessments</h3>'
+                f'<div class="dare-dashboard-session-value">{saved}</div><p>{saved_note}</p></section>'
+            )
+            if saved:
+                st.button(
+                    "Go to saved records", key="dashboard_session_appraiser", icon=":material/arrow_forward:",
+                    type="tertiary", on_click=navigate_to_workspace, args=("Appraiser",),
+                )
+        st.caption("This is session activity, not a quality score. Download CSV or JSON to keep a record outside this session.")
+
+
+def dashboard_page() -> None:
+    has_draft, scored, applicable, saved = dashboard_session_data()
+    with st.container(key="dashboard_hero"):
+        intro, picker = st.columns([1.28, 1], gap="large", vertical_alignment="center")
+        with intro:
+            st.html(
                 f"""
-                <article class="dare-dashboard-card">
-                  <span class="dare-workspace-icon">{workspace_icon(page)}</span>
-                  <span class="dare-kicker">{_safe_ui_text(step)}</span>
-                  <h3>{_safe_ui_text(TOP_WORKSPACES[page])}</h3>
-                  <p>{_safe_ui_text(description)}</p>
-                  {render_status_badge(*badge)}
-                </article>
-                """,
-                unsafe_allow_html=True,
+                <section class="dare-dashboard-intro" aria-labelledby="dare-dashboard-title">
+                  <div class="dare-eyebrow">DARE-Arbo · Evidence workspace</div>
+                  <h1 id="dare-dashboard-title">Arbovirus evidence, from study design to synthesis</h1>
+                  <p>Assess a published estimate, compare records across studies, or plan a surveillance study with reporting in mind.</p>
+                  <div class="dare-dashboard-keywords">
+                    <span>Endpoint-specific scoring</span><span>Source-linked evidence</span><span>Shareable exports</span>
+                  </div>
+                  <div class="dare-dashboard-logos" aria-label="Project partners">{workspace_logo_images()}</div>
+                </section>
+                """
+            )
+        with picker, st.container(key="dashboard_picker"):
+            st.subheader("Find your workspace")
+            goal = st.segmented_control(
+                "What are you working on?", list(DASHBOARD_GOALS),
+                default="Assess", selection_mode="single", key="dashboard_goal", width="stretch",
+            )
+            destination, outcome, detail, _ = DASHBOARD_GOALS[goal or "Assess"]
+            workspace_label = TOP_WORKSPACES[destination]
+            continue_label = "Resume Assessor" if has_draft and destination == "Assessor" else f"Continue to {workspace_label}"
+            st.html(
+                f'<section class="dare-dashboard-picker-note" aria-live="polite">'
+                f'<div class="dare-kicker">{_safe_ui_text(workspace_label)}</div>'
+                f'<h3>{_safe_ui_text(outcome)}</h3><p>{_safe_ui_text(detail)}</p></section>'
             )
             st.button(
-                button_label,
-                icon=f":material/{WORKSPACE_NAV[page][1]}:",
-                key=f"dashboard_open_{page}",
-                type="primary" if page == "Assessor" else "secondary",
-                use_container_width=True,
-                on_click=navigate_to_workspace,
-                args=(page,),
+                continue_label, key="dashboard_goal_continue", type="primary", width="stretch",
+                icon=":material/arrow_forward:", on_click=navigate_to_workspace, args=(destination,),
             )
+
+    st.subheader("Explore workspaces")
+    with st.container(key="dashboard_workspace_cards"):
+        columns = st.columns(3)
+        badges = (
+            ("Draft in this session", "warning") if has_draft else ("Single study", "neutral"),
+            (f"{saved} saved in this session", "info"),
+            ("Study planning", "neutral"),
+        )
+        for index, (column, (goal, card), badge) in enumerate(zip(columns, DASHBOARD_GOALS.items(), badges, strict=True), 1):
+            page, _, description, formats = card
+            page_key = WORKSPACE_NAV[page][0]
+            label = TOP_WORKSPACES[page]
+            format_tags = "".join(f"<span>{_safe_ui_text(item)}</span>" for item in formats)
+            with column, st.container(key=f"dashboard_card_{page_key}"):
+                st.html(
+                    f"""
+                    <article class="dare-dashboard-card-body">
+                      <div class="dare-dashboard-card-top">
+                        <span class="dare-workspace-icon">{shell_icon(page)}</span>
+                        {render_status_badge(*badge)}
+                      </div>
+                      <span class="dare-kicker">{index:02d} / {_safe_ui_text(goal)}</span>
+                      <h3>{_safe_ui_text(label)}</h3>
+                      <p>{_safe_ui_text(description)}</p>
+                      <div class="dare-dashboard-formats">{format_tags}</div>
+                    </article>
+                    """
+                )
+                st.button(
+                    "Resume draft" if has_draft and page == "Assessor" else f"Open {label}",
+                    icon=":material/arrow_forward:", key=f"dashboard_open_{page}",
+                    width="stretch", on_click=navigate_to_workspace, args=(page,),
+                )
+
+    render_dashboard_session(has_draft, scored, applicable, saved)
+
+    with st.container(key="dashboard_custom_appraisal"):
+        st.subheader("Need a different questionnaire?")
+        st.caption("Build an adapted checklist and appraise it in a separate workspace. Standard DARE-Arbo assessments stay unchanged.")
+        st.button(
+            "Open Custom appraisal", key="dashboard_open_custom", icon=":material/edit_note:",
+            on_click=navigate_to_workspace, args=("Custom appraisal",),
+        )
 
     st.subheader("Reference and support")
     framework, about = st.columns(2)
-    framework.button("Open Framework", use_container_width=True, on_click=navigate_to_workspace, args=("Framework",))
-    about.button("About & deployment", use_container_width=True, on_click=navigate_to_workspace, args=("About & deployment",))
+    framework.button(
+        "Open Framework", icon=":material/menu_book:", width="stretch",
+        on_click=navigate_to_workspace, args=("Framework",),
+    )
+    about.button(
+        "About & deployment", icon=":material/info:", width="stretch",
+        on_click=navigate_to_workspace, args=("About & deployment",),
+    )
     st.caption(GUIDE_VERSION)
     st.markdown(f"Questions and technical support: [{CONTACT_EMAIL}](mailto:{CONTACT_EMAIL})")
 
@@ -3355,7 +3516,14 @@ def import_records(uploaded_files: list[Any]) -> tuple[list[dict[str, Any]], lis
                 raise ValueError("unsupported file type")
         except Exception as exc:
             errors.append(f"{uploaded.name}: {exc}")
-    return records, errors
+    standard_records = [
+        record for record in records
+        if not str(record.get("record_type") or "").startswith("dare-arbo.custom-")
+        and not str(record.get("template_type") or "").startswith("dare-arbo.custom-")
+    ]
+    if len(standard_records) != len(records):
+        errors.append("Custom appraisal records and templates cannot be imported into standard Appraiser. Open Custom appraisal to use them.")
+    return standard_records, errors
 
 
 def workbook_rows_to_records(frame: pd.DataFrame) -> list[dict[str, Any]]:
@@ -5780,6 +5948,12 @@ def main() -> None:
         appraiser_page()
     elif page == "DARE-Arbo Designer":
         study_designer_page()
+    elif page == "Custom appraisal":
+        render_workspace_header(
+            "Custom appraisal",
+            "Adapt a questionnaire, assess individual studies, and compare custom records without changing standard DARE-Arbo.",
+        )
+        render_custom_appraisal(PATH_COUNT_FIELDS)
     elif page == "Framework":
         framework_page()
     else:
